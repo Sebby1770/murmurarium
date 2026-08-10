@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.8.0 — 2026-08-10
+
+### Added
+- **Modulation modes** — `am` / `fm` / `noise-burst` selectable; reshapes waveform synthesis and spectrum sidebands in `simulation.py`
+- **Bookmark banks** — save up to 12 favorite stations in `localStorage` with one-click recall (`B` shortcut)
+- **Session export/import** — full console state (station, gallery, bookmarks, leaderboard, dreams) as a JSON file
+- **Share URL** — seed + mode (+ modulation) mirrored into query string; full controls remain in the hash
+- **Accessibility** — ARIA labels on controls/canvas, skip link, toast `role="status"`, `prefers-reduced-motion` pauses phosphor trails and continuous animation
+- **Toast notifications** on save, export, bookmark, share, relay, and session actions
+- **CI** — `.github/workflows/ci.yml` runs pytest on Python 3.10–3.12 and `node --check web/app.js`
+- **Health** — `GET /api/health` (keeps `/health` alias) reports version from package metadata
+- **Rate limiting** — optional sliding-window API throttle + per-IP concurrent SSE stream cap (`--max-streams-per-ip`, `--no-rate-limit`)
+- **CORS** — `Access-Control-Allow-Origin: *` and `OPTIONS` preflight on all responses for local static hosting
+
+### Improved
+- CLI: `python -m murmurarium --port 8765 --host 127.0.0.1` with clearer startup banner
+- Seed clamping: empty/whitespace → default station; length capped at 256; unicode seeds stay deterministic
+- Relay encode/decode includes `modulation`
+- Expanded unit tests for deterministic waveforms, payload shape (`signalGrade`, `bandPlan`, `spectrum`), relay roundtrips, DNA scores in `[0, 1]`, and input clamping
+- README rewrite: architecture, API table, keyboard map, screenshot region guide
+
+### Docs / packaging
+- Version bump to **0.8.0** (`pyproject.toml`, package `__version__`, `package.json`)
+
 ## 0.7.0 — 2026-07-07
 
 ### Added

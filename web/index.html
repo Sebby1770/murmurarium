@@ -3,17 +3,21 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Spectral Switchboard — deterministic generative radio console">
     <title>Spectral Switchboard</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/styles.css">
   </head>
   <body>
+    <a class="skip-link" href="#controls">Skip to controls</a>
+    <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+
     <main class="app-shell">
-      <section class="stage" aria-label="Signal console">
+      <section class="stage" aria-label="Signal console display">
         <canvas id="phosphor-canvas" aria-hidden="true"></canvas>
         <canvas id="waterfall-canvas" aria-hidden="true"></canvas>
-        <canvas id="signal-canvas"></canvas>
-        <div class="vu-meter" aria-hidden="true">
+        <canvas id="signal-canvas" role="img" aria-label="Oscilloscope, spectrum, and radar display"></canvas>
+        <div class="vu-meter" role="meter" aria-label="Signal level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div id="vu-fill" class="vu-fill"></div>
         </div>
         <div class="readout" aria-live="polite">
@@ -23,23 +27,23 @@
         </div>
       </section>
 
-      <aside class="controls" aria-label="Signal controls">
+      <aside id="controls" class="controls" aria-label="Signal controls">
         <header class="panel-header">
           <div>
             <p class="kicker">Receiver</p>
             <h2>Live Signal Desk</h2>
           </div>
-          <span id="palette-name" class="status-pill">tuning</span>
+          <span id="palette-name" class="status-pill" aria-label="Active palette">tuning</span>
         </header>
 
-        <label class="field">
+        <label class="field" for="seed">
           <span>Station phrase</span>
-          <input id="seed" type="text" value="numbers station for houseplants" autocomplete="off">
+          <input id="seed" type="text" value="numbers station for houseplants" autocomplete="off" maxlength="256" aria-describedby="hover-text">
         </label>
 
-        <label class="field">
+        <label class="field" for="mode">
           <span>Transmission mode</span>
-          <select id="mode">
+          <select id="mode" aria-label="Transmission decode mode">
             <option value="voice">Voice decode</option>
             <option value="numbers">Numbers station</option>
             <option value="morse">Morse relay</option>
@@ -48,38 +52,61 @@
           </select>
         </label>
 
-        <label class="field">
-          <span>Mix station (interference)</span>
-          <input id="mix-seed" type="text" placeholder="Optional second station phrase" autocomplete="off">
+        <label class="field" for="modulation">
+          <span>Modulation</span>
+          <select id="modulation" aria-label="Carrier modulation mode">
+            <option value="am">AM — amplitude</option>
+            <option value="fm">FM — frequency</option>
+            <option value="noise-burst">Noise burst</option>
+          </select>
         </label>
 
-        <label class="range-field">
-          <span>Mix amount <strong id="mix-value">0.00</strong></span>
-          <input id="mix-amount" type="range" min="0" max="1" step="0.01" value="0">
+        <label class="field" for="mix-seed">
+          <span>Mix station (interference)</span>
+          <input id="mix-seed" type="text" placeholder="Optional second station phrase" autocomplete="off" maxlength="256">
         </label>
+
+        <label class="range-field" for="mix-amount">
+          <span>Mix amount <strong id="mix-value">0.00</strong></span>
+          <input id="mix-amount" type="range" min="0" max="1" step="0.01" value="0" aria-valuetext="0">
+        </label>
+
+        <section class="bookmark-panel" aria-label="Bookmark banks">
+          <div class="section-title">
+            <h3>Bookmarks</h3>
+            <span id="bookmark-count">0 / 12</span>
+          </div>
+          <div id="bookmark-bar" class="bookmark-bar" role="list"></div>
+          <div class="bookmark-actions">
+            <button id="bookmark-save" type="button" aria-label="Bookmark current station">★ Bookmark</button>
+            <button id="session-export" type="button" aria-label="Export full session as JSON">Session out</button>
+            <button id="session-import" type="button" aria-label="Import session from JSON file">Session in</button>
+            <input id="session-file" type="file" accept="application/json,.json" hidden aria-hidden="true">
+          </div>
+        </section>
 
         <div class="preset-grid" aria-label="Station presets">
-          <button class="preset" type="button" data-seed="numbers station for houseplants" data-frequency="7.13" data-noise="0.32" data-packets="18" data-mode="voice">Garden</button>
-          <button class="preset" type="button" data-seed="midnight kettle on channel nine" data-frequency="11.41" data-noise="0.18" data-packets="24" data-mode="morse">Midnight</button>
-          <button class="preset" type="button" data-seed="secret weather from the laundromat" data-frequency="4.72" data-noise="0.61" data-packets="30" data-mode="numbers">Weather</button>
-          <button class="preset" type="button" data-seed="lost pager under the pier" data-frequency="14.2" data-noise="0.44" data-packets="22" data-mode="hex">Cipher</button>
+          <button class="preset" type="button" data-seed="numbers station for houseplants" data-frequency="7.13" data-noise="0.32" data-packets="18" data-mode="voice" data-modulation="am">Garden</button>
+          <button class="preset" type="button" data-seed="midnight kettle on channel nine" data-frequency="11.41" data-noise="0.18" data-packets="24" data-mode="morse" data-modulation="fm">Midnight</button>
+          <button class="preset" type="button" data-seed="secret weather from the laundromat" data-frequency="4.72" data-noise="0.61" data-packets="30" data-mode="numbers" data-modulation="noise-burst">Weather</button>
+          <button class="preset" type="button" data-seed="lost pager under the pier" data-frequency="14.2" data-noise="0.44" data-packets="22" data-mode="hex" data-modulation="am">Cipher</button>
         </div>
 
-        <div class="control-row">
-          <button id="scan" type="button">Scan</button>
-          <button id="auto-scan" type="button" aria-pressed="false">Auto</button>
-          <button id="event-seed" type="button">Event</button>
-          <button id="freeze" type="button" aria-pressed="false">Freeze</button>
-          <button id="sound" type="button" aria-pressed="false">Audio</button>
-          <button id="tape-record" type="button" aria-pressed="false">Tape</button>
-          <button id="capture" type="button">Capture</button>
-          <button id="export-json" type="button">JSON</button>
-          <button id="share" type="button">Share</button>
-          <button id="fullscreen" type="button">Full</button>
-          <button id="gallery-save" type="button">Save</button>
-          <button id="live-stream" type="button" aria-pressed="false">Live</button>
-          <button id="gallery-export" type="button">Export</button>
-          <button id="export-wav" type="button">WAV</button>
+        <div class="control-row" role="toolbar" aria-label="Console actions">
+          <button id="scan" type="button" aria-label="Scan random station" title="S">Scan</button>
+          <button id="auto-scan" type="button" aria-pressed="false" aria-label="Toggle auto-scan" title="A">Auto</button>
+          <button id="event-seed" type="button" aria-label="Load daily event seed">Event</button>
+          <button id="freeze" type="button" aria-pressed="false" aria-label="Freeze signal" title="F">Freeze</button>
+          <button id="sound" type="button" aria-pressed="false" aria-label="Toggle audio">Audio</button>
+          <button id="tape-record" type="button" aria-pressed="false" aria-label="Toggle tape recording">Tape</button>
+          <button id="capture" type="button" aria-label="Capture canvas PNG" title="C">Capture</button>
+          <button id="export-json" type="button" aria-label="Export transmission JSON">JSON</button>
+          <button id="share" type="button" aria-label="Copy shareable station URL">Share</button>
+          <button id="fullscreen" type="button" aria-label="Toggle fullscreen stage">Full</button>
+          <button id="gallery-save" type="button" aria-label="Save station to gallery">Save</button>
+          <button id="live-stream" type="button" aria-pressed="false" aria-label="Toggle live SSE stream" title="L">Live</button>
+          <button id="gallery-export" type="button" aria-label="Export gallery JSON">Export</button>
+          <button id="export-wav" type="button" aria-label="Export carrier WAV" title="W">WAV</button>
         </div>
 
         <section class="relay-panel" aria-label="Relay code">

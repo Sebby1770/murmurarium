@@ -705,11 +705,182 @@ dd {
 @media (max-width: 540px) {
   .control-row,
   .preset-grid,
-  .telemetry {
+  .telemetry,
+  .bookmark-bar {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .bookmark-actions {
     grid-template-columns: 1fr 1fr;
   }
 
   h1 {
     font-size: 1.55rem;
+  }
+}
+
+/* —— 0.8.0: accessibility + polish —— */
+
+.skip-link {
+  position: absolute;
+  left: 0.75rem;
+  top: -3rem;
+  z-index: 100;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--trace);
+  border-radius: 6px;
+  background: #0b2b22;
+  color: var(--trace);
+  font-weight: 800;
+  text-decoration: none;
+  transition: top 120ms ease;
+}
+
+.skip-link:focus {
+  top: 0.75rem;
+}
+
+.toast {
+  position: fixed;
+  right: 1.1rem;
+  bottom: 1.1rem;
+  z-index: 50;
+  max-width: min(22rem, calc(100vw - 2rem));
+  padding: 0.7rem 0.95rem;
+  border: 1px solid rgba(124, 255, 196, 0.45);
+  border-radius: 8px;
+  background: linear-gradient(135deg, rgba(11, 43, 34, 0.96), rgba(8, 12, 18, 0.96));
+  color: var(--trace);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 0.4rem 1.6rem rgba(0, 0, 0, 0.45), 0 0 1.2rem rgba(124, 255, 196, 0.12);
+  opacity: 0;
+  transform: translateY(0.6rem);
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.toast.toast-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.bookmark-panel {
+  display: grid;
+  gap: 0.55rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.bookmark-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.bookmark-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.2rem;
+  align-items: stretch;
+}
+
+.bookmark-load {
+  display: grid;
+  gap: 0.1rem;
+  min-height: 2.4rem;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid rgba(124, 255, 196, 0.28);
+  border-radius: 6px;
+  background: rgba(124, 255, 196, 0.06);
+  color: var(--paper);
+  text-align: left;
+  cursor: pointer;
+}
+
+.bookmark-load:hover,
+.bookmark-load:focus-visible {
+  border-color: var(--amber);
+  background: rgba(255, 207, 90, 0.1);
+}
+
+.bookmark-call {
+  display: block;
+  overflow: hidden;
+  color: var(--trace);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bookmark-meta {
+  display: block;
+  color: var(--muted);
+  font-size: 0.65rem;
+  text-transform: uppercase;
+}
+
+.bookmark-clear {
+  min-height: 2.4rem;
+  min-width: 1.7rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255, 79, 154, 0.08);
+  color: var(--hot);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bookmark-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.bookmark-actions button {
+  min-height: 2.3rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+#bookmark-save {
+  border-color: rgba(255, 207, 90, 0.45);
+  color: var(--amber);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--trace);
+  outline-offset: 2px;
+}
+
+html.reduced-motion .toast,
+html.reduced-motion .vu-fill {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  #phosphor-canvas {
+    opacity: 0.15;
+  }
+
+  #waterfall-canvas {
+    opacity: 0.22;
   }
 }

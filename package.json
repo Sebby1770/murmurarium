@@ -1,12 +1,14 @@
 {
   "name": "spectral-switchboard",
-  "version": "0.1.0",
+  "version": "0.8.0",
   "private": true,
   "description": "A strange Python + JavaScript signal console.",
   "type": "module",
   "scripts": {
-    "start": "PYTHONPATH=src python3 -m murmurarium",
-    "test": "PYTHONPATH=src python3 -m unittest discover -s tests"
+    "start": "PYTHONPATH=src python3 -m murmurarium --port 8765 --host 127.0.0.1",
+    "test": "PYTHONPATH=src python3 -m unittest discover -s tests",
+    "test:pytest": "PYTHONPATH=src python3 -m pytest -q",
+    "check:js": "node --check web/app.js"
   },
   "keywords": [
     "generative-audio",

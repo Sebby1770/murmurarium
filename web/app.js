@@ -32,6 +32,7 @@ const captureButton = document.querySelector("#capture");
 const exportButton = document.querySelector("#export-json");
 const shareButton = document.querySelector("#share");
 const modeInput = document.querySelector("#mode");
+const modulationInput = document.querySelector("#modulation");
 const timelinePanel = document.querySelector("#timeline");
 const timelineMode = document.querySelector("#timeline-mode");
 const presetButtons = document.querySelectorAll(".preset");
@@ -39,11 +40,14 @@ const mixSeedInput = document.querySelector("#mix-seed");
 const mixAmountInput = document.querySelector("#mix-amount");
 const mixValue = document.querySelector("#mix-value");
 const vuFill = document.querySelector("#vu-fill");
+const vuMeter = document.querySelector(".vu-meter");
 const fullscreenButton = document.querySelector("#fullscreen");
 const gallerySaveButton = document.querySelector("#gallery-save");
 const galleryList = document.querySelector("#gallery-list");
 const galleryCount = document.querySelector("#gallery-count");
 const GALLERY_KEY = "spectral-switchboard-gallery";
+const BOOKMARK_KEY = "spectral-switchboard-bookmarks";
+const BOOKMARK_MAX = 12;
 const autoScanButton = document.querySelector("#auto-scan");
 const eventSeedButton = document.querySelector("#event-seed");
 const tapeRecordButton = document.querySelector("#tape-record");
@@ -78,7 +82,15 @@ const relayPasteInput = document.querySelector("#relay-paste");
 const dnaCompareForm = document.querySelector("#dna-compare-form");
 const dnaCompareInput = document.querySelector("#dna-compare-input");
 const dnaCompareResult = document.querySelector("#dna-compare-result");
+const bookmarkBar = document.querySelector("#bookmark-bar");
+const bookmarkCount = document.querySelector("#bookmark-count");
+const bookmarkSaveButton = document.querySelector("#bookmark-save");
+const sessionExportButton = document.querySelector("#session-export");
+const sessionImportButton = document.querySelector("#session-import");
+const sessionFileInput = document.querySelector("#session-file");
+const toastEl = document.querySelector("#toast");
 const DREAM_JOURNAL_KEY = "spectral-switchboard-dream-journal";
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 const stations = [
   "numbers station for houseplants",
@@ -104,6 +116,46 @@ let tapePlaying = false;
 let challengeSolved = false;
 let waterfallHistory = [];
 let liveStreamActive = false;
+let toastTimer = null;
+let animationFrameId = null;
+let reducedMotion = prefersReducedMotion.matches;
+
+function showToast(message, duration = 2400) {
+  if (!toastEl) return;
+  toastEl.hidden = false;
+  toastEl.textContent = message;
+  toastEl.classList.add("toast-visible");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastEl.classList.remove("toast-visible");
+    toastEl.hidden = true;
+  }, duration);
+}
+
+function currentStationSnapshot() {
+  return {
+    seed: seedInput.value,
+    frequency: frequencyInput.value,
+    noise: noiseInput.value,
+    packets: packetsInput.value,
+    mode: modeInput.value,
+    modulation: modulationInput?.value || "am",
+    mix_seed: mixSeedInput.value,
+    mix_amount: mixAmountInput.value,
+  };
+}
+
+function applyStationSnapshot(entry) {
+  if (!entry) return;
+  if (entry.seed != null) seedInput.value = entry.seed;
+  if (entry.frequency != null) frequencyInput.value = String(entry.frequency);
+  if (entry.noise != null) noiseInput.value = String(entry.noise);
+  if (entry.packets != null) packetsInput.value = String(entry.packets);
+  if (entry.mode != null) modeInput.value = entry.mode;
+  if (entry.modulation != null && modulationInput) modulationInput.value = entry.modulation;
+  if (entry.mix_seed != null) mixSeedInput.value = entry.mix_seed;
+  if (entry.mix_amount != null) mixAmountInput.value = String(entry.mix_amount);
+}
 
 function resizeCanvas() {
   const rect = canvas.getBoundingClientRect();
@@ -140,6 +192,7 @@ function streamUrl() {
     noise: noiseInput.value,
     packets: packetsInput.value,
     mode: modeInput.value,
+    modulation: modulationInput?.value || "am",
     mix_seed: mixSeedInput.value,
     mix_amount: mixAmountInput.value,
     interval: "0.55",
@@ -154,6 +207,7 @@ function apiUrl(now) {
     noise: noiseInput.value,
     packets: packetsInput.value,
     mode: modeInput.value,
+    modulation: modulationInput?.value || "am",
     mix_seed: mixSeedInput.value,
     mix_amount: mixAmountInput.value,
     t: String(((now - start) / 1000).toFixed(3)),
@@ -168,22 +222,38 @@ function syncUrlState() {
     noise: noiseInput.value,
     packets: packetsInput.value,
     mode: modeInput.value,
+    modulation: modulationInput?.value || "am",
     mix_seed: mixSeedInput.value,
     mix_amount: mixAmountInput.value,
   });
-  const next = `#${params.toString()}`;
-  if (window.location.hash !== next) {
-    history.replaceState(null, "", next);
+  // Prefer hash for full state; keep seed+mode in query for share-friendly URLs.
+  const query = new URLSearchParams({
+    seed: seedInput.value,
+    mode: modeInput.value,
+    modulation: modulationInput?.value || "am",
+  });
+  const nextPath = `${window.location.pathname}?${query.toString()}#${params.toString()}`;
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (current !== nextPath) {
+    history.replaceState(null, "", nextPath);
   }
 }
 
 function loadUrlState() {
-  const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const queryParams = new URLSearchParams(window.location.search);
+  const params = new URLSearchParams([
+    ...queryParams.entries(),
+    ...hashParams.entries(),
+  ]);
   if (params.get("seed")) seedInput.value = params.get("seed");
   if (params.get("frequency")) frequencyInput.value = params.get("frequency");
   if (params.get("noise")) noiseInput.value = params.get("noise");
   if (params.get("packets")) packetsInput.value = params.get("packets");
   if (params.get("mode")) modeInput.value = params.get("mode");
+  if (params.get("modulation") && modulationInput) {
+    modulationInput.value = params.get("modulation");
+  }
   if (params.get("mix_seed")) mixSeedInput.value = params.get("mix_seed");
   if (params.get("mix_amount")) mixAmountInput.value = params.get("mix_amount");
 }
@@ -247,7 +317,9 @@ function updateLabels() {
   dominantFrequencyLabel.textContent = `${Number(state.analysis.dominantFrequency).toFixed(2)} Hz`;
   strongestPacketLabel.textContent = state.analysis.strongestPacket.label;
   if (state.vu != null) {
-    vuFill.style.height = `${Math.round(state.vu * 100)}%`;
+    const pct = Math.round(state.vu * 100);
+    vuFill.style.height = `${pct}%`;
+    if (vuMeter) vuMeter.setAttribute("aria-valuenow", String(pct));
   }
 }
 
@@ -371,6 +443,7 @@ function saveDreamEntry() {
     localStorage.setItem(DREAM_JOURNAL_KEY, JSON.stringify(entries.slice(0, 10)));
     renderDreamJournal();
     hoverText.textContent = "Dream saved to journal.";
+    showToast("Dream saved");
   }
 }
 
@@ -381,6 +454,7 @@ async function updateRelayCode() {
     noise: noiseInput.value,
     packets: packetsInput.value,
     mode: modeInput.value,
+    modulation: modulationInput?.value || "am",
     mix_seed: mixSeedInput.value,
     mix_amount: mixAmountInput.value,
   });
@@ -405,16 +479,20 @@ async function importRelayCode(code) {
   }
   const payload = await response.json();
   const station = payload.station;
-  seedInput.value = station.seed;
-  frequencyInput.value = String(station.frequency);
-  noiseInput.value = String(station.noise);
-  packetsInput.value = String(station.packets);
-  modeInput.value = station.mode;
-  mixSeedInput.value = station.mix_seed || "";
-  mixAmountInput.value = String(station.mix_amount ?? 0);
+  applyStationSnapshot({
+    seed: station.seed,
+    frequency: station.frequency,
+    noise: station.noise,
+    packets: station.packets,
+    mode: station.mode,
+    modulation: station.modulation || "am",
+    mix_seed: station.mix_seed || "",
+    mix_amount: station.mix_amount ?? 0,
+  });
   start = performance.now();
   loadState(true);
   hoverText.textContent = "Station restored from relay code.";
+  showToast("Relay station restored");
 }
 
 async function compareDnaHashes(rightHash) {
@@ -516,9 +594,53 @@ function draw() {
     if (state.mode === "sstv") drawSstv(width, height);
     drawConstellation(width, height);
     drawLissajous(width, height);
-    renderPhosphor(width, height);
+    // Phosphor trails are heavy animation — pause when reduced-motion is preferred.
+    if (!reducedMotion) {
+      renderPhosphor(width, height);
+    }
   }
-  requestAnimationFrame(draw);
+  if (reducedMotion) {
+    animationFrameId = null;
+    return;
+  }
+  animationFrameId = requestAnimationFrame(draw);
+}
+
+function ensureAnimationLoop() {
+  if (reducedMotion) {
+    // Single static paint when motion is reduced.
+    draw();
+    return;
+  }
+  if (animationFrameId == null) {
+    animationFrameId = requestAnimationFrame(draw);
+  }
+}
+
+function onReducedMotionChange() {
+  reducedMotion = prefersReducedMotion.matches;
+  document.documentElement.classList.toggle("reduced-motion", reducedMotion);
+  if (reducedMotion) {
+    if (animationFrameId != null) {
+      cancelAnimationFrame(animationFrameId);
+      animationFrameId = null;
+    }
+    if (isFrozen === false) {
+      // Freeze heavy live updates when user prefers reduced motion.
+      isFrozen = true;
+      freezeButton.setAttribute("aria-pressed", "true");
+      freezeButton.textContent = "Resume";
+    }
+    if (liveStreamActive) toggleLiveStream();
+    if (autoScanTimer) toggleAutoScan();
+    draw();
+    showToast("Reduced motion: heavy animation paused");
+  } else {
+    isFrozen = false;
+    freezeButton.setAttribute("aria-pressed", "false");
+    freezeButton.textContent = "Freeze";
+    ensureAnimationLoop();
+  }
 }
 
 function drawLissajous(width, height) {
@@ -834,8 +956,143 @@ function usePreset(event) {
   noiseInput.value = button.dataset.noise;
   packetsInput.value = button.dataset.packets;
   if (button.dataset.mode) modeInput.value = button.dataset.mode;
+  if (button.dataset.modulation && modulationInput) {
+    modulationInput.value = button.dataset.modulation;
+  }
   start = performance.now();
   loadState(true);
+  showToast(`Preset: ${button.textContent.trim()}`);
+}
+
+function loadBookmarks() {
+  try {
+    return JSON.parse(localStorage.getItem(BOOKMARK_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function renderBookmarks() {
+  if (!bookmarkBar) return;
+  const items = loadBookmarks();
+  if (bookmarkCount) bookmarkCount.textContent = `${items.length} / ${BOOKMARK_MAX}`;
+  bookmarkBar.innerHTML = items
+    .map(
+      (item, index) => `
+        <div class="bookmark-slot" role="listitem">
+          <button type="button" class="bookmark-load" data-index="${index}" title="${item.seed}">
+            <span class="bookmark-call">${item.callsign || `B${index + 1}`}</span>
+            <span class="bookmark-meta">${item.mode || "voice"} · ${item.modulation || "am"}</span>
+          </button>
+          <button type="button" class="bookmark-clear" data-index="${index}" aria-label="Remove bookmark ${index + 1}">×</button>
+        </div>
+      `
+    )
+    .join("");
+  bookmarkBar.querySelectorAll(".bookmark-load").forEach((button) => {
+    button.addEventListener("click", () => {
+      const entry = items[Number(button.dataset.index)];
+      applyStationSnapshot(entry);
+      start = performance.now();
+      loadState(true);
+      showToast(`Recalled ${entry.callsign || "bookmark"}`);
+    });
+  });
+  bookmarkBar.querySelectorAll(".bookmark-clear").forEach((button) => {
+    button.addEventListener("click", () => {
+      const next = loadBookmarks().filter((_, i) => i !== Number(button.dataset.index));
+      localStorage.setItem(BOOKMARK_KEY, JSON.stringify(next));
+      renderBookmarks();
+      showToast("Bookmark removed");
+    });
+  });
+}
+
+function saveBookmark() {
+  if (!state) return;
+  const items = loadBookmarks();
+  if (items.length >= BOOKMARK_MAX) {
+    showToast("Bookmark bank full (12 max)");
+    hoverText.textContent = "Bookmark bank is full — clear a slot first.";
+    return;
+  }
+  const snapshot = {
+    ...currentStationSnapshot(),
+    callsign: state.signal.callsign,
+    savedAt: Date.now(),
+  };
+  const duplicate = items.some(
+    (item) =>
+      item.seed === snapshot.seed &&
+      item.mode === snapshot.mode &&
+      item.modulation === snapshot.modulation &&
+      item.frequency === snapshot.frequency
+  );
+  if (duplicate) {
+    showToast("Already bookmarked");
+    return;
+  }
+  items.unshift(snapshot);
+  localStorage.setItem(BOOKMARK_KEY, JSON.stringify(items.slice(0, BOOKMARK_MAX)));
+  renderBookmarks();
+  showToast("Station bookmarked");
+}
+
+function exportSession() {
+  const session = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    station: currentStationSnapshot(),
+    gallery: loadGallery(),
+    bookmarks: loadBookmarks(),
+    leaderboard: loadLeaderboard(),
+    dreams: loadDreamJournal(),
+    frozen: isFrozen,
+    liveStream: liveStreamActive,
+  };
+  const blob = new Blob([JSON.stringify(session, null, 2)], { type: "application/json" });
+  const link = document.createElement("a");
+  link.download = `spectral-session-${Date.now()}.json`;
+  link.href = URL.createObjectURL(blob);
+  link.click();
+  URL.revokeObjectURL(link.href);
+  showToast("Session exported");
+  hoverText.textContent = "Full console session exported as JSON.";
+}
+
+function importSessionFromFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const session = JSON.parse(String(reader.result || "{}"));
+      if (session.station) applyStationSnapshot(session.station);
+      if (Array.isArray(session.gallery)) {
+        localStorage.setItem(GALLERY_KEY, JSON.stringify(session.gallery.slice(0, 12)));
+        renderGallery();
+      }
+      if (Array.isArray(session.bookmarks)) {
+        localStorage.setItem(BOOKMARK_KEY, JSON.stringify(session.bookmarks.slice(0, BOOKMARK_MAX)));
+        renderBookmarks();
+      }
+      if (Array.isArray(session.leaderboard)) {
+        localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(session.leaderboard.slice(0, 8)));
+        renderLeaderboard();
+      }
+      if (Array.isArray(session.dreams)) {
+        localStorage.setItem(DREAM_JOURNAL_KEY, JSON.stringify(session.dreams.slice(0, 10)));
+        renderDreamJournal();
+      }
+      start = performance.now();
+      loadState(true);
+      showToast("Session imported");
+      hoverText.textContent = "Console state restored from session file.";
+    } catch {
+      showToast("Invalid session file");
+      hoverText.textContent = "Could not parse session JSON.";
+    }
+  };
+  reader.readAsText(file);
 }
 
 function loadGallery() {
@@ -863,15 +1120,10 @@ function renderGallery() {
     button.addEventListener("click", () => {
       const entry = items[Number(button.dataset.index)];
       if (!entry) return;
-      seedInput.value = entry.seed;
-      frequencyInput.value = entry.frequency;
-      noiseInput.value = entry.noise;
-      packetsInput.value = entry.packets;
-      modeInput.value = entry.mode;
-      mixSeedInput.value = entry.mix_seed || "";
-      mixAmountInput.value = entry.mix_amount || "0";
+      applyStationSnapshot(entry);
       start = performance.now();
       loadState(true);
+      showToast(`Gallery: ${entry.callsign || "station"}`);
     });
   });
 }
@@ -936,6 +1188,7 @@ function exportGallery() {
   link.click();
   URL.revokeObjectURL(link.href);
   hoverText.textContent = `Exported ${items.length} saved station(s).`;
+  showToast(`Exported ${items.length} station(s)`);
 }
 
 function toggleLiveStream() {
@@ -989,18 +1242,13 @@ function saveToGallery() {
   const items = loadGallery();
   items.unshift({
     callsign: state.signal.callsign,
-    seed: seedInput.value,
-    frequency: frequencyInput.value,
-    noise: noiseInput.value,
-    packets: packetsInput.value,
-    mode: modeInput.value,
-    mix_seed: mixSeedInput.value,
-    mix_amount: mixAmountInput.value,
+    ...currentStationSnapshot(),
     savedAt: Date.now(),
   });
   localStorage.setItem(GALLERY_KEY, JSON.stringify(items.slice(0, 12)));
   renderGallery();
   hoverText.textContent = "Station saved to local gallery.";
+  showToast("Saved to gallery");
 }
 
 function toggleFullscreen() {
@@ -1014,12 +1262,14 @@ function toggleFullscreen() {
 
 async function shareStation() {
   syncUrlState();
-  const url = `${window.location.origin}${window.location.pathname}${window.location.hash}`;
+  const url = `${window.location.origin}${window.location.pathname}${window.location.search}${window.location.hash}`;
   try {
     await navigator.clipboard.writeText(url);
     hoverText.textContent = "Station link copied to clipboard.";
+    showToast("Share URL copied");
   } catch {
     hoverText.textContent = url;
+    showToast("Copy failed — URL in hover text");
   }
 }
 
@@ -1038,6 +1288,7 @@ async function exportJson() {
   link.href = URL.createObjectURL(blob);
   link.click();
   URL.revokeObjectURL(link.href);
+  showToast("Transmission JSON exported");
 }
 
 function exportWav() {
@@ -1083,6 +1334,7 @@ function exportWav() {
   link.click();
   URL.revokeObjectURL(link.href);
   hoverText.textContent = "Carrier exported as WAV.";
+  showToast("WAV exported");
 }
 
 function toggleFreeze() {
@@ -1188,6 +1440,10 @@ frequencyInput.addEventListener("input", () => loadState(true));
 noiseInput.addEventListener("input", () => loadState(true));
 packetsInput.addEventListener("input", () => loadState(true));
 modeInput.addEventListener("change", () => loadState(true));
+modulationInput?.addEventListener("change", () => {
+  loadState(true);
+  showToast(`Modulation: ${modulationInput.value}`);
+});
 mixSeedInput.addEventListener("input", () => loadState(true));
 mixAmountInput.addEventListener("input", () => loadState(true));
 scanButton.addEventListener("click", scan);
@@ -1205,6 +1461,7 @@ challengeForm.addEventListener("submit", (event) => {
     challengeStatus.textContent = "solved";
     recordLeaderboardSolve();
     hoverText.textContent = `Challenge cleared: the hidden word was "${state.challenge.secretWord}".`;
+    showToast("Challenge solved");
   } else {
     challengeStatus.textContent = "miss";
     hoverText.textContent = "Not quite. Keep tuning and inspect the packet stack.";
@@ -1220,10 +1477,19 @@ captureButton.addEventListener("click", capture);
 exportButton.addEventListener("click", exportJson);
 exportWavButton.addEventListener("click", exportWav);
 dreamSaveButton.addEventListener("click", saveDreamEntry);
+bookmarkSaveButton?.addEventListener("click", saveBookmark);
+sessionExportButton?.addEventListener("click", exportSession);
+sessionImportButton?.addEventListener("click", () => sessionFileInput?.click());
+sessionFileInput?.addEventListener("change", () => {
+  const file = sessionFileInput.files?.[0];
+  importSessionFromFile(file);
+  sessionFileInput.value = "";
+});
 relayCopyButton.addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(relayCode.textContent);
     hoverText.textContent = "Relay code copied.";
+    showToast("Relay code copied");
   } catch {
     hoverText.textContent = relayCode.textContent;
   }
@@ -1238,7 +1504,11 @@ dnaCompareForm.addEventListener("submit", (event) => {
 });
 soundButton.addEventListener("click", toggleSound);
 presetButtons.forEach((button) => button.addEventListener("click", usePreset));
-window.addEventListener("resize", resizeCanvas);
+window.addEventListener("resize", () => {
+  resizeCanvas();
+  if (reducedMotion) draw();
+});
+prefersReducedMotion.addEventListener("change", onReducedMotionChange);
 
 window.addEventListener("keydown", (event) => {
   if (event.target.matches("input, textarea, select")) return;
@@ -1261,18 +1531,38 @@ window.addEventListener("keydown", (event) => {
   } else if (key === "w") {
     event.preventDefault();
     exportWav();
+  } else if (key === "b") {
+    event.preventDefault();
+    saveBookmark();
+  } else if (key === "e") {
+    event.preventDefault();
+    exportSession();
   } else if (key === "?") {
-    hoverText.textContent = "Shortcuts: S scan · F freeze · L live · A auto · C capture · W WAV";
+    hoverText.textContent =
+      "Shortcuts: S scan · F freeze · L live · A auto · C capture · W WAV · B bookmark · E export session";
+    showToast("Keyboard map shown in hover text");
   }
 });
 
+// When reduced-motion is on, still refresh state slowly but avoid phosphor RAF thrash.
 setInterval(() => {
   if (!liveStreamActive) loadState(false);
+  if (reducedMotion && state) {
+    // Static repaint after state updates without continuous RAF.
+    draw();
+  }
 }, 560);
 resizeCanvas();
 loadUrlState();
 renderGallery();
 renderLeaderboard();
 renderDreamJournal();
+renderBookmarks();
+document.documentElement.classList.toggle("reduced-motion", reducedMotion);
+if (reducedMotion) {
+  isFrozen = true;
+  freezeButton.setAttribute("aria-pressed", "true");
+  freezeButton.textContent = "Resume";
+}
 loadState(true);
-draw();
+ensureAnimationLoop();

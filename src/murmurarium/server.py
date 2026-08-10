@@ -3,32 +3,72 @@
 from __future__ import annotations
 
 import argparse
+from collections import defaultdict, deque
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import threading
 import time
 from urllib.parse import parse_qs, urlparse
 
+from . import __version__
 from .simulation import build_transmission, compare_dna, decode_relay, encode_relay, list_presets
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 WEB_ROOT = PROJECT_ROOT / "web"
 
+# Optional stream rate limit: max concurrent stream slots per client IP.
+_STREAM_LOCK = threading.Lock()
+_STREAM_COUNTS: dict[str, int] = defaultdict(int)
+_DEFAULT_MAX_STREAMS_PER_IP = 3
+
+# Optional simple request throttle for API abuse (sliding window).
+_RATE_LOCK = threading.Lock()
+_RATE_HITS: dict[str, deque[float]] = defaultdict(deque)
+_RATE_WINDOW_SEC = 10.0
+_RATE_MAX_HITS = 120
+
 
 class SignalLabHandler(SimpleHTTPRequestHandler):
     """Serve static files and the signal JSON endpoint."""
+
+    max_streams_per_ip: int = _DEFAULT_MAX_STREAMS_PER_IP
+    rate_limit_enabled: bool = True
 
     def __init__(self, *args: object, **kwargs: object) -> None:
         super().__init__(*args, directory=str(WEB_ROOT), **kwargs)
 
     def end_headers(self) -> None:
         self.send_header("X-Spectral-Switchboard", "listening")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
         super().end_headers()
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(HTTPStatus.NO_CONTENT)
+        self.end_headers()
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
+        if parsed.path in {"/api/health", "/health"}:
+            self._send_json(
+                {
+                    "ok": True,
+                    "name": "spectral-switchboard",
+                    "version": __version__,
+                    "module": "murmurarium",
+                }
+            )
+            return
+        if self.rate_limit_enabled and parsed.path.startswith("/api/") and not self._allow_request():
+            self._send_json(
+                {"error": "rate limit exceeded", "retryAfter": _RATE_WINDOW_SEC},
+                status=HTTPStatus.TOO_MANY_REQUESTS,
+            )
+            return
         if parsed.path == "/api/transmission":
             self._handle_transmission(parsed.query)
             return
@@ -41,13 +81,16 @@ class SignalLabHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/relay":
             self._handle_relay_encode(parsed.query)
             return
-        if parsed.path == "/health":
-            self._send_json({"ok": True, "name": "spectral-switchboard", "version": "0.7.0"})
-            return
         super().do_GET()
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
+        if self.rate_limit_enabled and parsed.path.startswith("/api/") and not self._allow_request():
+            self._send_json(
+                {"error": "rate limit exceeded", "retryAfter": _RATE_WINDOW_SEC},
+                status=HTTPStatus.TOO_MANY_REQUESTS,
+            )
+            return
         if parsed.path == "/api/relay/decode":
             length = int(self.headers.get("Content-Length", "0"))
             body = self.rfile.read(length) if length else b"{}"
@@ -72,6 +115,38 @@ class SignalLabHandler(SimpleHTTPRequestHandler):
             return
         self.send_error(HTTPStatus.NOT_FOUND)
 
+    def _client_ip(self) -> str:
+        return self.client_address[0] if self.client_address else "unknown"
+
+    def _allow_request(self) -> bool:
+        """Return False when the client has exceeded the simple sliding-window limit."""
+
+        ip = self._client_ip()
+        now = time.monotonic()
+        with _RATE_LOCK:
+            hits = _RATE_HITS[ip]
+            while hits and now - hits[0] > _RATE_WINDOW_SEC:
+                hits.popleft()
+            if len(hits) >= _RATE_MAX_HITS:
+                return False
+            hits.append(now)
+            return True
+
+    def _acquire_stream_slot(self) -> bool:
+        ip = self._client_ip()
+        with _STREAM_LOCK:
+            if _STREAM_COUNTS[ip] >= self.max_streams_per_ip:
+                return False
+            _STREAM_COUNTS[ip] += 1
+            return True
+
+    def _release_stream_slot(self) -> None:
+        ip = self._client_ip()
+        with _STREAM_LOCK:
+            _STREAM_COUNTS[ip] = max(0, _STREAM_COUNTS[ip] - 1)
+            if _STREAM_COUNTS[ip] == 0:
+                _STREAM_COUNTS.pop(ip, None)
+
     def _handle_transmission(self, query: str) -> None:
         params = parse_qs(query)
         seed = params.get("seed", ["numbers station for houseplants"])[0]
@@ -80,6 +155,7 @@ class SignalLabHandler(SimpleHTTPRequestHandler):
         noise = _parse_float(params.get("noise", ["0.32"])[0], default=0.32)
         t = _parse_float(params.get("t", ["0"])[0], default=0.0)
         mode = params.get("mode", ["voice"])[0]
+        modulation = params.get("modulation", ["am"])[0]
         mix_seed = params.get("mix_seed", [""])[0]
         mix_amount = _parse_float(params.get("mix_amount", ["0"])[0], default=0.0)
         self._send_json(
@@ -92,16 +168,28 @@ class SignalLabHandler(SimpleHTTPRequestHandler):
                 mode=mode,
                 mix_seed=mix_seed,
                 mix_amount=mix_amount,
+                modulation=modulation,
             )
         )
 
     def _handle_stream(self, query: str) -> None:
+        if not self._acquire_stream_slot():
+            self._send_json(
+                {
+                    "error": "too many concurrent streams from this address",
+                    "maxStreamsPerIp": self.max_streams_per_ip,
+                },
+                status=HTTPStatus.TOO_MANY_REQUESTS,
+            )
+            return
+
         params = parse_qs(query)
         seed = params.get("seed", ["numbers station for houseplants"])[0]
         packets = _parse_int(params.get("packets", ["18"])[0], default=18)
         frequency = _parse_float(params.get("frequency", ["7.13"])[0], default=7.13)
         noise = _parse_float(params.get("noise", ["0.32"])[0], default=0.32)
         mode = params.get("mode", ["voice"])[0]
+        modulation = params.get("modulation", ["am"])[0]
         mix_seed = params.get("mix_seed", [""])[0]
         mix_amount = _parse_float(params.get("mix_amount", ["0"])[0], default=0.0)
         interval = _parse_float(params.get("interval", ["0.5"])[0], default=0.5)
@@ -111,7 +199,6 @@ class SignalLabHandler(SimpleHTTPRequestHandler):
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Cache-Control", "no-cache")
         self.send_header("Connection", "keep-alive")
-        self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
 
         started = time.monotonic()
@@ -127,6 +214,7 @@ class SignalLabHandler(SimpleHTTPRequestHandler):
                     mode=mode,
                     mix_seed=mix_seed,
                     mix_amount=mix_amount,
+                    modulation=modulation,
                 )
                 event = f"data: {json.dumps(payload, separators=(',', ':'))}\n\n"
                 self.wfile.write(event.encode("utf-8"))
@@ -134,6 +222,8 @@ class SignalLabHandler(SimpleHTTPRequestHandler):
                 time.sleep(interval)
         except (BrokenPipeError, ConnectionResetError):
             return
+        finally:
+            self._release_stream_slot()
 
     def _handle_relay_encode(self, query: str) -> None:
         params = parse_qs(query)
@@ -143,6 +233,7 @@ class SignalLabHandler(SimpleHTTPRequestHandler):
             noise=_parse_float(params.get("noise", ["0.32"])[0], default=0.32),
             packets=_parse_int(params.get("packets", ["18"])[0], default=18),
             mode=params.get("mode", ["voice"])[0],
+            modulation=params.get("modulation", ["am"])[0],
             mix_seed=params.get("mix_seed", [""])[0],
             mix_amount=_parse_float(params.get("mix_amount", ["0"])[0], default=0.0),
         )
@@ -153,7 +244,6 @@ class SignalLabHandler(SimpleHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -176,19 +266,63 @@ def _parse_float(value: str, default: float) -> float:
         return default
 
 
-def create_server(host: str = "127.0.0.1", port: int = 8000) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer((host, port), SignalLabHandler)
+def create_server(
+    host: str = "127.0.0.1",
+    port: int = 8000,
+    *,
+    max_streams_per_ip: int = _DEFAULT_MAX_STREAMS_PER_IP,
+    rate_limit: bool = True,
+) -> ThreadingHTTPServer:
+    handler = type(
+        "ConfiguredSignalLabHandler",
+        (SignalLabHandler,),
+        {
+            "max_streams_per_ip": max(1, int(max_streams_per_ip)),
+            "rate_limit_enabled": bool(rate_limit),
+        },
+    )
+    return ThreadingHTTPServer((host, port), handler)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Run the Spectral Switchboard web app.")
-    parser.add_argument("--host", default="127.0.0.1", help="Host to bind.")
-    parser.add_argument("--port", default=8000, type=int, help="Port to bind.")
-    args = parser.parse_args()
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        prog="python -m murmurarium",
+        description="Spectral Switchboard — generative radio/signal console.",
+    )
+    parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="Host to bind (default: 127.0.0.1).",
+    )
+    parser.add_argument(
+        "--port",
+        default=8000,
+        type=int,
+        help="Port to bind (default: 8000).",
+    )
+    parser.add_argument(
+        "--max-streams-per-ip",
+        default=_DEFAULT_MAX_STREAMS_PER_IP,
+        type=int,
+        help=f"Cap concurrent SSE streams per client IP (default: {_DEFAULT_MAX_STREAMS_PER_IP}).",
+    )
+    parser.add_argument(
+        "--no-rate-limit",
+        action="store_true",
+        help="Disable the simple API request rate limiter.",
+    )
+    args = parser.parse_args(argv)
 
-    server = create_server(args.host, args.port)
+    server = create_server(
+        args.host,
+        args.port,
+        max_streams_per_ip=args.max_streams_per_ip,
+        rate_limit=not args.no_rate_limit,
+    )
     url = f"http://{args.host}:{args.port}"
     print(f"Spectral Switchboard is listening at {url}")
+    print(f"  health  GET /api/health")
+    print(f"  version {__version__}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -35,6 +35,9 @@ PALETTES = (
 )
 
 TRANSMISSION_MODES = ("voice", "numbers", "morse", "hex", "sstv")
+MODULATION_MODES = ("am", "fm", "noise-burst")
+DEFAULT_SEED = "numbers station for houseplants"
+MAX_SEED_LENGTH = 256
 MORSE_FRAGMENTS = ("... ---", ".-.. .. -- -. /", "-. --- .-. - ....", "... - .- - .. --- -.")
 NUMBER_GROUPS = ("17", "42", "88", "103", "204", "319", "507", "614", "821", "903")
 HEX_FRAGMENTS = ("a4f2", "0d9c", "7b1e", "c0ff", "feed", "b33f", "dead", "cafe")
@@ -119,10 +122,21 @@ def list_presets() -> list[dict[str, str | float | int]]:
     ]
 
 
+def normalize_seed(seed: str | None) -> str:
+    """Clamp empty, overlong, and whitespace-only seeds to a stable phrase."""
+
+    text = (seed or "").strip()
+    if not text:
+        return DEFAULT_SEED
+    if len(text) > MAX_SEED_LENGTH:
+        return text[:MAX_SEED_LENGTH]
+    return text
+
+
 def seed_to_int(seed: str) -> int:
     """Convert text to a stable integer seed."""
 
-    normalized = (seed or "spectral switchboard").strip().lower().encode("utf-8")
+    normalized = normalize_seed(seed).lower().encode("utf-8")
     digest = hashlib.sha256(normalized).hexdigest()
     return int(digest[:16], 16)
 
@@ -136,15 +150,17 @@ def encode_relay(
     mode: str,
     mix_seed: str = "",
     mix_amount: float = 0.0,
+    modulation: str = "am",
 ) -> str:
     payload = json.dumps(
         {
-            "seed": seed,
+            "seed": normalize_seed(seed),
             "frequency": round(float(frequency), 3),
             "noise": round(float(noise), 3),
             "packets": int(packets),
             "mode": _normalize_mode(mode),
-            "mix_seed": mix_seed,
+            "modulation": _normalize_modulation(modulation),
+            "mix_seed": normalize_seed(mix_seed) if (mix_seed or "").strip() else "",
             "mix_amount": round(float(mix_amount), 3),
         },
         separators=(",", ":"),
@@ -155,13 +171,15 @@ def encode_relay(
 def decode_relay(code: str) -> dict[str, str | float | int]:
     padded = code.strip() + "=" * (-len(code.strip()) % 4)
     payload = json.loads(urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
+    mix_raw = str(payload.get("mix_seed", ""))
     return {
-        "seed": str(payload.get("seed", "numbers station for houseplants")),
+        "seed": normalize_seed(str(payload.get("seed", DEFAULT_SEED))),
         "frequency": float(payload.get("frequency", 7.13)),
         "noise": float(payload.get("noise", 0.32)),
         "packets": int(payload.get("packets", 18)),
         "mode": _normalize_mode(str(payload.get("mode", "voice"))),
-        "mix_seed": str(payload.get("mix_seed", "")),
+        "modulation": _normalize_modulation(str(payload.get("modulation", "am"))),
+        "mix_seed": normalize_seed(mix_raw) if mix_raw.strip() else "",
         "mix_amount": float(payload.get("mix_amount", 0.0)),
     }
 
@@ -171,16 +189,17 @@ def compare_dna(left_hash: str, right_hash: str) -> dict[str, int | float | str]
     right = (right_hash or "").strip().lower()
     overlap = sum(1 for a, b in zip(left, right) if a == b)
     length = max(len(left), len(right), 1)
+    score = _clamp(overlap / length, 0.0, 1.0)
     return {
         "left": left,
         "right": right,
         "overlap": overlap,
-        "score": _round(overlap / length),
+        "score": _round(score),
     }
 
 
 def build_transmission(
-    seed: str = "numbers station for houseplants",
+    seed: str = DEFAULT_SEED,
     frequency: float = 7.13,
     noise: float = 0.32,
     packets: int = 18,
@@ -188,8 +207,13 @@ def build_transmission(
     mode: str = "voice",
     mix_seed: str = "",
     mix_amount: float = 0.0,
+    modulation: str = "am",
 ) -> dict[str, Any]:
     """Build a deterministic radio-console state suitable for JSON output."""
+
+    seed = normalize_seed(seed)
+    mix_seed_clean = normalize_seed(mix_seed) if (mix_seed or "").strip() else ""
+    modulation = _normalize_modulation(modulation)
 
     primary = _build_transmission_core(
         seed=seed,
@@ -198,20 +222,22 @@ def build_transmission(
         packets=packets,
         t=t,
         mode=mode,
+        modulation=modulation,
     )
     mix_amount = _clamp(float(mix_amount), 0.0, 1.0)
-    if mix_amount <= 0.01 or not (mix_seed or "").strip():
+    if mix_amount <= 0.01 or not mix_seed_clean:
         return primary
 
     secondary = _build_transmission_core(
-        seed=mix_seed,
+        seed=mix_seed_clean,
         frequency=frequency * (1.0 + mix_amount * 0.08),
         noise=min(1.0, noise + mix_amount * 0.18),
         packets=packets,
         t=t,
         mode=mode,
+        modulation=modulation,
     )
-    return _blend_transmissions(primary, secondary, mix_amount, mix_seed)
+    return _blend_transmissions(primary, secondary, mix_amount, mix_seed_clean)
 
 
 def _build_transmission_core(
@@ -221,12 +247,15 @@ def _build_transmission_core(
     packets: int,
     t: float,
     mode: str,
+    modulation: str = "am",
 ) -> dict[str, Any]:
     packets = int(_clamp(packets, 6, 40))
     frequency = _clamp(float(frequency), 1.0, 19.9)
     noise = _clamp(float(noise), 0.0, 1.0)
     t = float(t)
     mode = _normalize_mode(mode)
+    modulation = _normalize_modulation(modulation)
+    seed = normalize_seed(seed)
 
     seed_int = seed_to_int(seed)
     rng = random.Random(seed_int)
@@ -240,21 +269,22 @@ def _build_transmission_core(
         _build_packet(seed_int, index, packets, frequency, noise, t, mode)
         for index in range(packets)
     ]
-    waveform = _build_waveform(seed_int, frequency, noise, t)
-    spectrum = _build_spectrum(seed_int, frequency, noise, t)
+    waveform = _build_waveform(seed_int, frequency, noise, t, modulation)
+    spectrum = _build_spectrum(seed_int, frequency, noise, t, modulation)
     links = _build_links(packet_items)
     analysis = _build_analysis(packet_items, spectrum, links, stability)
     challenge = _build_challenge(seed_int, packet_items)
     constellation = _build_constellation(packet_items, links)
-    dna = _build_station_dna(seed, mode, seed_int)
+    dna = _build_station_dna(seed, mode, seed_int, modulation)
     dream = _build_dream(rng, packet_items, stability, mode)
     lissajous = _build_lissajous(waveform, frequency, t)
 
     vu_level = _round(_clamp(stability * 0.6 + average_from_waveform(waveform) * 0.4, 0.0, 1.0))
 
     return {
-        "seed": seed or "numbers station for houseplants",
+        "seed": seed,
         "mode": mode,
+        "modulation": modulation,
         "frequency": _round(frequency, 3),
         "noise": _round(noise, 3),
         "packets": [asdict(packet) for packet in packet_items],
@@ -336,6 +366,7 @@ def _blend_transmissions(
     blended["analysis"] = analysis
     blended["vu"] = _round(_clamp(stability * 0.65 + average_from_waveform(waveform) * 0.35, 0.0, 1.0))
     blended["mix"] = {"seed": mix_seed.strip(), "amount": _round(blend)}
+    blended["modulation"] = primary.get("modulation", "am")
     blended["signal"] = dict(primary["signal"])
     blended["signal"]["decoded"] = (
         f"Mixed ({int(blend * 100)}%): {secondary['signal']['decoded']} "
@@ -395,22 +426,54 @@ def _build_packet(
     )
 
 
-def _build_waveform(seed_int: int, frequency: float, noise: float, t: float) -> list[float]:
+def _build_waveform(
+    seed_int: int,
+    frequency: float,
+    noise: float,
+    t: float,
+    modulation: str = "am",
+) -> list[float]:
+    """Synthesize a deterministic waveform shaped by the active modulation mode."""
+
     rng = random.Random(seed_int ^ 0x5151_474E)
     samples: list[float] = []
+    modulation = _normalize_modulation(modulation)
     for index in range(160):
         x = index / 159
         carrier = math.sin((x * frequency * 2.8 + t * 0.32) * math.tau)
         sub = math.sin((x * (frequency * 0.71 + 1.7) - t * 0.09) * math.tau)
         pulse = math.sin((x * 3.0 + t * 0.2 + rng.random() * 0.01) * math.tau)
         static = (rng.random() - 0.5) * noise * 0.72
-        samples.append(_round((carrier * 0.46 + sub * 0.24 + pulse * 0.18 + static) * 0.88))
+
+        if modulation == "fm":
+            # Frequency modulation: phase wobble from a slower modulator.
+            modulator = math.sin((x * 1.4 + t * 0.55) * math.tau)
+            fm_phase = (x * frequency * 2.8 + t * 0.32 + modulator * 0.55 * (1.0 + noise)) * math.tau
+            sample = math.sin(fm_phase) * 0.58 + sub * 0.18 + static * 0.65
+        elif modulation == "noise-burst":
+            # Sparse impulsive bursts riding a quiet carrier bed.
+            burst_gate = 1.0 if (math.sin((x * 11.0 + t * 2.1 + seed_int % 7) * math.tau) > 0.72) else 0.12
+            burst = (rng.random() - 0.5) * (0.55 + noise * 0.9) * burst_gate
+            sample = carrier * 0.18 + pulse * 0.12 * burst_gate + burst + static * 0.4
+        else:
+            # Amplitude modulation (default): envelope on the carrier.
+            envelope = 0.55 + 0.45 * math.sin((x * 2.2 + t * 0.4) * math.tau)
+            sample = (carrier * envelope * 0.52 + sub * 0.22 + pulse * 0.16 + static) * 0.9
+
+        samples.append(_round(_clamp(sample * 0.88, -1.0, 1.0)))
     return samples
 
 
-def _build_spectrum(seed_int: int, frequency: float, noise: float, t: float) -> list[dict[str, float]]:
+def _build_spectrum(
+    seed_int: int,
+    frequency: float,
+    noise: float,
+    t: float,
+    modulation: str = "am",
+) -> list[dict[str, float]]:
     rng = random.Random(seed_int ^ 0xBEEF)
     bins: list[dict[str, float]] = []
+    modulation = _normalize_modulation(modulation)
     for index in range(36):
         hz = 1.0 + index * 0.54
         distance = abs(hz - frequency)
@@ -418,7 +481,20 @@ def _build_spectrum(seed_int: int, frequency: float, noise: float, t: float) -> 
         harmonic = 0.34 * math.exp(-((hz - frequency * 0.5) ** 2) / 1.1)
         shimmer = 0.11 * math.sin(index * 0.73 + t * 1.3)
         static = rng.random() * noise * 0.42
-        amp = _clamp(0.04 + peak + harmonic + shimmer + static, 0.0, 1.0)
+
+        if modulation == "fm":
+            # FM spreads energy into sidebands.
+            sideband = 0.22 * math.exp(-((hz - frequency * 1.35) ** 2) / 1.6)
+            sideband += 0.16 * math.exp(-((hz - frequency * 0.72) ** 2) / 1.4)
+            amp = _clamp(0.04 + peak * 0.85 + harmonic * 0.7 + sideband + shimmer + static, 0.0, 1.0)
+        elif modulation == "noise-burst":
+            # Bursts flatten the floor and sharpen transient peaks.
+            floor = 0.08 + noise * 0.28 + rng.random() * 0.12
+            spike = peak * (1.15 + 0.35 * math.sin(index * 1.7 + t * 2.4))
+            amp = _clamp(floor + spike * 0.7 + harmonic * 0.25 + static, 0.0, 1.0)
+        else:
+            amp = _clamp(0.04 + peak + harmonic + shimmer + static, 0.0, 1.0)
+
         bins.append({"hz": _round(hz, 2), "amp": _round(amp)})
     return bins
 
@@ -502,6 +578,11 @@ def _normalize_mode(mode: str) -> str:
     return normalized if normalized in TRANSMISSION_MODES else "voice"
 
 
+def _normalize_modulation(modulation: str) -> str:
+    normalized = (modulation or "am").strip().lower().replace("_", "-")
+    return normalized if normalized in MODULATION_MODES else "am"
+
+
 def _packet_phrase(local: random.Random, mode: str, index: int) -> str:
     if mode == "numbers":
         group = " ".join(local.sample(NUMBER_GROUPS, k=3))
@@ -526,8 +607,15 @@ def _packet_band(local: random.Random, mode: str) -> str:
     return local.choice(bands.get(mode, ("low velvet", "green carrier", "knife weather", "paper orbit")))
 
 
-def _build_station_dna(seed: str, mode: str, seed_int: int) -> dict[str, Any]:
-    digest = hashlib.sha256(f"{seed}|{mode}|{seed_int}".encode("utf-8")).hexdigest()
+def _build_station_dna(
+    seed: str,
+    mode: str,
+    seed_int: int,
+    modulation: str = "am",
+) -> dict[str, Any]:
+    digest = hashlib.sha256(
+        f"{seed}|{mode}|{modulation}|{seed_int}".encode("utf-8")
+    ).hexdigest()
     codons = [digest[index : index + 4] for index in range(0, 24, 4)]
     bars = [int(codon[:2], 16) / 255 for codon in codons]
     return {
