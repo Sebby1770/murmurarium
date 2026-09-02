@@ -13,7 +13,15 @@ import time
 from urllib.parse import parse_qs, urlparse
 
 from . import __version__
-from .simulation import build_transmission, compare_dna, decode_relay, encode_relay, list_presets
+from .simulation import (
+    DEFAULT_SEED,
+    build_transmission,
+    compare_dna,
+    daily_hunt,
+    decode_relay,
+    encode_relay,
+    list_presets,
+)
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -41,6 +49,7 @@ class SignalLabHandler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(WEB_ROOT), **kwargs)
 
     def end_headers(self) -> None:
+        self.send_header("X-Murmurarium", "listening")
         self.send_header("X-Spectral-Switchboard", "listening")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
@@ -57,9 +66,10 @@ class SignalLabHandler(SimpleHTTPRequestHandler):
             self._send_json(
                 {
                     "ok": True,
-                    "name": "spectral-switchboard",
+                    "name": "murmurarium",
                     "version": __version__,
                     "module": "murmurarium",
+                    "engine": "1.0",
                 }
             )
             return
@@ -74,6 +84,9 @@ class SignalLabHandler(SimpleHTTPRequestHandler):
             return
         if parsed.path == "/api/presets":
             self._send_json({"presets": list_presets()})
+            return
+        if parsed.path == "/api/hunt":
+            self._send_json(daily_hunt())
             return
         if parsed.path == "/api/stream":
             self._handle_stream(parsed.query)
@@ -287,7 +300,7 @@ def create_server(
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="python -m murmurarium",
-        description="Spectral Switchboard — generative radio/signal console.",
+        description="Murmurarium — generative radio/signal console.",
     )
     parser.add_argument(
         "--host",
@@ -311,7 +324,32 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="Disable the simple API request rate limiter.",
     )
+    parser.add_argument("--json", action="store_true", help="Print one transmission as JSON and exit.")
+    parser.add_argument("--seed", default=DEFAULT_SEED, help="Station phrase for --json.")
+    parser.add_argument("--frequency", default=7.13, type=float)
+    parser.add_argument("--noise", default=0.32, type=float)
+    parser.add_argument("--packets", default=18, type=int)
+    parser.add_argument("--t", default=0.0, type=float)
+    parser.add_argument("--mode", default="voice")
+    parser.add_argument("--modulation", default="am")
+    parser.add_argument("--mix-seed", default="")
+    parser.add_argument("--mix-amount", default=0.0, type=float)
     args = parser.parse_args(argv)
+
+    if args.json:
+        payload = build_transmission(
+            seed=args.seed,
+            frequency=args.frequency,
+            noise=args.noise,
+            packets=args.packets,
+            t=args.t,
+            mode=args.mode,
+            modulation=args.modulation,
+            mix_seed=args.mix_seed,
+            mix_amount=args.mix_amount,
+        )
+        print(json.dumps(payload, separators=(",", ":")))
+        return
 
     server = create_server(
         args.host,
@@ -320,12 +358,12 @@ def main(argv: list[str] | None = None) -> None:
         rate_limit=not args.no_rate_limit,
     )
     url = f"http://{args.host}:{args.port}"
-    print(f"Spectral Switchboard is listening at {url}")
-    print(f"  health  GET /api/health")
+    print(f"Murmurarium is listening at {url}")
+    print("  health  GET /api/health")
     print(f"  version {__version__}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\nSpectral Switchboard is quiet.")
+        print("\nMurmurarium is quiet.")
     finally:
         server.server_close()

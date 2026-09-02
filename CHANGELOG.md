@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.0.0 — 2026-09-02
+
+### Added
+- **GitHub Pages website** at `web/` — relative assets, 404, manifest, Open Graph image
+- **`web/engine.js`** — bit-identical port of the Python simulation (SplitMix64 + SHA-256)
+- **Night hunt** — five UTC-daily targets with hints, one-click tune, and local confirmations
+- **QSL cards** — designed PNG with callsign, RST, band, locator, DNA, and trace
+- **Logbook** — persist QSOs in `localStorage`
+- **Fax** and **beacon** transmission modes
+- **HUD** — UTC clock, S-meter, RST, SNR, ionosphere layer/skip, hunt progress
+- **Click-to-tune** on the spectrum analyzer; arrow keys nudge frequency/noise
+- **Mobile desk** — stage-first layout with a slide-up receiver
+- **`--json`** CLI dump of a single transmission
+- **`GET /api/hunt`** on the optional Python server
+- Python ↔ JS **parity tests**
+
+### Changed
+- Shared SplitMix64 generator (stations from 0.8 reseeds — this is a major version)
+- Relay codes use a v1 string-array payload; 0.8 JSON relays still decode
+- Event seeds and hunts keyed to **UTC** date
+- Branding: Murmurarium 1.0 (Spectral Switchboard remains the desk subtitle)
+- Live stream on the website is a fast local tick (no SSE required)
+
+### Improved
+- Receiver HUD, scanline overlay, Share Tech Mono + IBM Plex Sans
+- Folding desk sections so the control rail is less overwhelming
+- Keyboard map overlay (`?`)
+- CI checks `engine.js` / `app.js` and runs parity
+
 ## 0.8.0 — 2026-08-10
 
 ### Added

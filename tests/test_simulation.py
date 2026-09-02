@@ -8,6 +8,7 @@ from murmurarium.simulation import (
     MODULATION_MODES,
     build_transmission,
     compare_dna,
+    daily_hunt,
     decode_relay,
     encode_relay,
     event_seed,
@@ -150,6 +151,27 @@ class SimulationTests(unittest.TestCase):
         state = build_transmission(seed="slowscan", mode="sstv")
         self.assertTrue(state["signal"]["decoded"].startswith("SSTV frame:"))
 
+    def test_fax_and_beacon_modes(self):
+        fax = build_transmission(seed="fog lantern on channel four", mode="fax")
+        beacon = build_transmission(seed="polar beacon hymn", mode="beacon")
+        self.assertTrue(fax["signal"]["decoded"].startswith("Fax:"))
+        self.assertTrue(beacon["signal"]["decoded"].startswith("Beacon:"))
+        self.assertEqual(fax["mode"], "fax")
+        self.assertEqual(beacon["mode"], "beacon")
+        self.assertIsNotNone(beacon["rst"]["tone"])
+
+    def test_payload_includes_qsl_ionosphere_and_version(self):
+        state = build_transmission(seed="glass antenna", packets=14, t=1.25, frequency=9.4, noise=0.3)
+        self.assertEqual(state["version"], "1.0.0")
+        self.assertIn("qsl", state)
+        self.assertEqual(state["qsl"]["callsign"], state["signal"]["callsign"])
+        self.assertIn("ionosphere", state)
+        self.assertIn(state["ionosphere"]["layer"], ("D", "E", "F1", "F2"))
+        self.assertIn("sMeter", state)
+        self.assertTrue(state["sMeter"].startswith("S"))
+        self.assertIn("rst", state)
+        self.assertIn("band", state)
+
     def test_challenge_and_constellation_included(self):
         state = build_transmission(seed="challenge test")
         self.assertIn("challenge", state)
@@ -255,8 +277,22 @@ class SimulationTests(unittest.TestCase):
     def test_event_seed_and_presets(self):
         self.assertTrue(event_seed())
         presets = list_presets()
-        self.assertGreaterEqual(len(presets), 5)
+        self.assertGreaterEqual(len(presets), 7)
         self.assertEqual(presets[-1]["name"], "Event")
+        names = [preset["name"] for preset in presets]
+        self.assertIn("Fax", names)
+        self.assertIn("Beacon", names)
+
+    def test_daily_hunt_is_deterministic(self):
+        from datetime import date
+
+        day = date(2026, 9, 2)
+        first = daily_hunt(day)
+        second = daily_hunt(day)
+        self.assertEqual(first, second)
+        self.assertEqual(first["date"], "2026-09-02")
+        self.assertEqual(len(first["targets"]), 5)
+        self.assertEqual({target["id"] for target in first["targets"]}, {"H1", "H2", "H3", "H4", "H5"})
 
     def test_server_handler_is_available(self):
         self.assertEqual(SignalLabHandler.__module__, "murmurarium.server")

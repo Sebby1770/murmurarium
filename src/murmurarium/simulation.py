@@ -1,16 +1,18 @@
-"""Deterministic signal lab simulation."""
+"""Deterministic signal lab simulation. Mirrored by web/engine.js."""
 
 from __future__ import annotations
 
 from base64 import urlsafe_b64decode, urlsafe_b64encode
 from dataclasses import asdict, dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 import hashlib
 import json
 import math
-import random
 from typing import Any
 
+from .rng import SeededRng
+
+VERSION = "1.0.0"
 
 CALLSIGN_PREFIXES = ("VX", "MOTH", "LIMN", "NULL", "ORR", "KITE", "ECHO", "RIFT")
 SIGNAL_VERBS = ("fold", "tune", "borrow", "mirror", "swallow", "polish", "misplace")
@@ -32,22 +34,57 @@ PALETTES = (
     ("oxide aurora", "#0a0706", "#8fffd2", "#d8ff63", "#ff6b35", "#66a6ff"),
     ("velvet numbers", "#07050a", "#c8f7ff", "#ffd166", "#ef476f", "#7b9cff"),
     ("copper static", "#0b0805", "#9ef0c9", "#f4a261", "#e63946", "#8ecae6"),
+    ("fog lantern", "#06080c", "#b8f0ff", "#ffc857", "#ff5d8f", "#7aa2ff"),
+    ("salt marsh", "#050907", "#9dffd0", "#e7c15a", "#ff6b6b", "#6ec6ff"),
 )
 
-TRANSMISSION_MODES = ("voice", "numbers", "morse", "hex", "sstv")
+TRANSMISSION_MODES = ("voice", "numbers", "morse", "hex", "sstv", "fax", "beacon")
 MODULATION_MODES = ("am", "fm", "noise-burst")
 DEFAULT_SEED = "numbers station for houseplants"
 MAX_SEED_LENGTH = 256
 MORSE_FRAGMENTS = ("... ---", ".-.. .. -- -. /", "-. --- .-. - ....", "... - .- - .. --- -.")
 NUMBER_GROUPS = ("17", "42", "88", "103", "204", "319", "507", "614", "821", "903")
 HEX_FRAGMENTS = ("a4f2", "0d9c", "7b1e", "c0ff", "feed", "b33f", "dead", "cafe")
-CHALLENGE_WORDS = ("orchard", "basement", "pager", "eclipse", "carrier", "thunder", "antenna")
+FAX_FRAGMENTS = ("weather chart", "thermal roll", "isobar wash", "coastline ghost")
+BEACON_IDS = ("QRPP", "IDENT", "DE", "HB", "SK")
+CHALLENGE_WORDS = (
+    "orchard",
+    "basement",
+    "pager",
+    "eclipse",
+    "carrier",
+    "thunder",
+    "antenna",
+    "lantern",
+    "ionosphere",
+    "switchboard",
+)
 EVENT_SEEDS = (
     "solstice numbers relay",
     "equinox static choir",
     "aurora pager cadence",
     "meteor shower morse",
+    "harvest fax drift",
+    "polar beacon hymn",
 )
+HUNT_POOL = (
+    "numbers station for houseplants",
+    "lost pager under the pier",
+    "antenna dreams in orange",
+    "midnight kettle on channel nine",
+    "static politely eating a map",
+    "two magnets arguing with thunder",
+    "secret weather from the laundromat",
+    "glass alphabet on the night bus",
+    "spare north of the river",
+    "pocket eclipse over the tram",
+    "yesterday's dial tone",
+    "wet antenna behind the bakery",
+    "fog lantern on channel four",
+    "salt marsh numbers at dusk",
+    "basement moon repeating 319",
+)
+LOCATOR_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWX"
 
 
 @dataclass(frozen=True)
@@ -68,13 +105,40 @@ class Packet:
     width: float
 
 
-def event_seed(for_day: date | None = None) -> str:
-    """Return a deterministic rare station phrase for the given day."""
+def utc_today() -> date:
+    return datetime.now(timezone.utc).date()
 
-    day = for_day or date.today()
+
+def event_seed(for_day: date | None = None) -> str:
+    """Return a deterministic rare station phrase for the given UTC day."""
+
+    day = for_day or utc_today()
     digest = hashlib.sha256(day.isoformat().encode("utf-8")).hexdigest()
     index = int(digest[:8], 16) % len(EVENT_SEEDS)
     return EVENT_SEEDS[index]
+
+
+def daily_hunt(for_day: date | None = None) -> dict[str, Any]:
+    """Five nightly hunt targets derived from the UTC date."""
+
+    day = for_day or utc_today()
+    rng = SeededRng(seed_to_int(f"hunt|{day.isoformat()}"))
+    seeds = rng.sample(HUNT_POOL, 5)
+    targets = []
+    for index, seed in enumerate(seeds):
+        words = seed.split()
+        hint = f"{len(words)} words · starts {words[0][0].upper()} · ends {words[-1][-1]}"
+        targets.append(
+            {
+                "id": f"H{index + 1}",
+                "seed": seed,
+                "hint": hint,
+                "frequency": _round(1.8 + rng.random() * 16.8, 2),
+                "mode": rng.choice(TRANSMISSION_MODES),
+                "modulation": rng.choice(MODULATION_MODES),
+            }
+        )
+    return {"date": day.isoformat(), "targets": targets}
 
 
 def list_presets() -> list[dict[str, str | float | int]]:
@@ -86,6 +150,7 @@ def list_presets() -> list[dict[str, str | float | int]]:
             "noise": 0.32,
             "packets": 18,
             "mode": "voice",
+            "modulation": "am",
         },
         {
             "name": "Midnight",
@@ -94,6 +159,7 @@ def list_presets() -> list[dict[str, str | float | int]]:
             "noise": 0.18,
             "packets": 24,
             "mode": "morse",
+            "modulation": "fm",
         },
         {
             "name": "Weather",
@@ -102,6 +168,7 @@ def list_presets() -> list[dict[str, str | float | int]]:
             "noise": 0.61,
             "packets": 30,
             "mode": "numbers",
+            "modulation": "noise-burst",
         },
         {
             "name": "Cipher",
@@ -110,6 +177,25 @@ def list_presets() -> list[dict[str, str | float | int]]:
             "noise": 0.44,
             "packets": 22,
             "mode": "hex",
+            "modulation": "am",
+        },
+        {
+            "name": "Fax",
+            "seed": "fog lantern on channel four",
+            "frequency": 8.05,
+            "noise": 0.29,
+            "packets": 16,
+            "mode": "fax",
+            "modulation": "fm",
+        },
+        {
+            "name": "Beacon",
+            "seed": "polar beacon hymn",
+            "frequency": 14.08,
+            "noise": 0.12,
+            "packets": 10,
+            "mode": "beacon",
+            "modulation": "am",
         },
         {
             "name": "Event",
@@ -118,6 +204,7 @@ def list_presets() -> list[dict[str, str | float | int]]:
             "noise": 0.27,
             "packets": 20,
             "mode": "sstv",
+            "modulation": "am",
         },
     ]
 
@@ -152,17 +239,19 @@ def encode_relay(
     mix_amount: float = 0.0,
     modulation: str = "am",
 ) -> str:
+    mix_clean = normalize_seed(mix_seed) if (mix_seed or "").strip() else ""
     payload = json.dumps(
-        {
-            "seed": normalize_seed(seed),
-            "frequency": round(float(frequency), 3),
-            "noise": round(float(noise), 3),
-            "packets": int(packets),
-            "mode": _normalize_mode(mode),
-            "modulation": _normalize_modulation(modulation),
-            "mix_seed": normalize_seed(mix_seed) if (mix_seed or "").strip() else "",
-            "mix_amount": round(float(mix_amount), 3),
-        },
+        [
+            "1",
+            normalize_seed(seed),
+            f"{_round(float(frequency), 3):.3f}",
+            f"{_round(float(noise), 3):.3f}",
+            str(int(packets)),
+            _normalize_mode(mode),
+            _normalize_modulation(modulation),
+            mix_clean,
+            f"{_round(float(mix_amount), 3):.3f}",
+        ],
         separators=(",", ":"),
     ).encode("utf-8")
     return urlsafe_b64encode(payload).decode("ascii").rstrip("=")
@@ -170,17 +259,29 @@ def encode_relay(
 
 def decode_relay(code: str) -> dict[str, str | float | int]:
     padded = code.strip() + "=" * (-len(code.strip()) % 4)
-    payload = json.loads(urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
-    mix_raw = str(payload.get("mix_seed", ""))
+    raw = json.loads(urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
+    if isinstance(raw, list):
+        mix_raw = str(raw[7] if len(raw) > 7 else "")
+        return {
+            "seed": normalize_seed(str(raw[1] if len(raw) > 1 else DEFAULT_SEED)),
+            "frequency": float(raw[2] if len(raw) > 2 else 7.13),
+            "noise": float(raw[3] if len(raw) > 3 else 0.32),
+            "packets": int(raw[4] if len(raw) > 4 else 18),
+            "mode": _normalize_mode(str(raw[5] if len(raw) > 5 else "voice")),
+            "modulation": _normalize_modulation(str(raw[6] if len(raw) > 6 else "am")),
+            "mix_seed": normalize_seed(mix_raw) if mix_raw.strip() else "",
+            "mix_amount": float(raw[8] if len(raw) > 8 else 0.0),
+        }
+    mix_raw = str(raw.get("mix_seed", ""))
     return {
-        "seed": normalize_seed(str(payload.get("seed", DEFAULT_SEED))),
-        "frequency": float(payload.get("frequency", 7.13)),
-        "noise": float(payload.get("noise", 0.32)),
-        "packets": int(payload.get("packets", 18)),
-        "mode": _normalize_mode(str(payload.get("mode", "voice"))),
-        "modulation": _normalize_modulation(str(payload.get("modulation", "am"))),
+        "seed": normalize_seed(str(raw.get("seed", DEFAULT_SEED))),
+        "frequency": float(raw.get("frequency", 7.13)),
+        "noise": float(raw.get("noise", 0.32)),
+        "packets": int(raw.get("packets", 18)),
+        "mode": _normalize_mode(str(raw.get("mode", "voice"))),
+        "modulation": _normalize_modulation(str(raw.get("modulation", "am"))),
         "mix_seed": normalize_seed(mix_raw) if mix_raw.strip() else "",
-        "mix_amount": float(payload.get("mix_amount", 0.0)),
+        "mix_amount": float(raw.get("mix_amount", 0.0)),
     }
 
 
@@ -258,7 +359,7 @@ def _build_transmission_core(
     seed = normalize_seed(seed)
 
     seed_int = seed_to_int(seed)
-    rng = random.Random(seed_int)
+    rng = SeededRng(seed_int)
     palette = PALETTES[seed_int % len(PALETTES)]
     callsign = _callsign(rng, seed_int)
     phase = (math.sin(t * 0.7 + frequency) + 1.0) / 2.0
@@ -278,15 +379,21 @@ def _build_transmission_core(
     dna = _build_station_dna(seed, mode, seed_int, modulation)
     dream = _build_dream(rng, packet_items, stability, mode)
     lissajous = _build_lissajous(waveform, frequency, t)
-
+    rst = _rst(stability, noise, mode)
+    band = _band_name(frequency)
+    ionosphere = _build_ionosphere(seed_int, frequency, noise, t, stability)
+    snr = _round(_clamp(stability * 28.0 - noise * 12.0 + 4.0, -6.0, 36.0), 1)
     vu_level = _round(_clamp(stability * 0.6 + average_from_waveform(waveform) * 0.4, 0.0, 1.0))
+    s_meter = _s_meter(snr)
 
     return {
+        "version": VERSION,
         "seed": seed,
         "mode": mode,
         "modulation": modulation,
         "frequency": _round(frequency, 3),
         "noise": _round(noise, 3),
+        "band": band,
         "packets": [asdict(packet) for packet in packet_items],
         "links": links,
         "waveform": waveform,
@@ -299,6 +406,22 @@ def _build_transmission_core(
         "lissajous": lissajous,
         "timeline": _build_timeline(seed_int, t, stability, mode),
         "vu": vu_level,
+        "rst": rst,
+        "snr": snr,
+        "sMeter": s_meter,
+        "ionosphere": ionosphere,
+        "qsl": {
+            "callsign": callsign,
+            "rst": rst["code"],
+            "band": band,
+            "frequency": _round(frequency, 3),
+            "mode": mode,
+            "modulation": modulation,
+            "locator": _locator(seed_int),
+            "snr": snr,
+            "dna": dna["hash"],
+            "seed": seed,
+        },
         "signal": {
             "callsign": callsign,
             "decoded": _decoded_sentence(seed, rng, phase, stability, mode),
@@ -364,6 +487,7 @@ def _blend_transmissions(
     blended["packets"] = merged_packets
     blended["links"] = links
     blended["analysis"] = analysis
+    blended["constellation"] = _build_constellation(packet_items, links)
     blended["vu"] = _round(_clamp(stability * 0.65 + average_from_waveform(waveform) * 0.35, 0.0, 1.0))
     blended["mix"] = {"seed": mix_seed.strip(), "amount": _round(blend)}
     blended["modulation"] = primary.get("modulation", "am")
@@ -375,12 +499,18 @@ def _blend_transmissions(
     blended["signal"]["stability"] = _round(stability)
     blended["dna"] = _blend_dna(primary["dna"], secondary["dna"], blend)
     blended["dream"] = _build_dream(
-        random.Random(seed_to_int(mix_seed) ^ int(blend * 1000)),
+        SeededRng(seed_to_int(mix_seed) ^ int(blend * 1000)),
         packet_items,
         stability,
         primary["mode"],
     )
     blended["lissajous"] = _build_lissajous(waveform, primary["frequency"], 0.0)
+    blended["snr"] = _round(primary["snr"] * inverse + secondary["snr"] * blend, 1)
+    blended["sMeter"] = _s_meter(blended["snr"])
+    blended["rst"] = _rst(stability, primary["noise"], primary["mode"])
+    blended["qsl"] = dict(primary["qsl"])
+    blended["qsl"]["rst"] = blended["rst"]["code"]
+    blended["qsl"]["snr"] = blended["snr"]
     return blended
 
 
@@ -399,7 +529,7 @@ def _build_packet(
     t: float,
     mode: str,
 ) -> Packet:
-    local = random.Random(seed_int + index * 65_537)
+    local = SeededRng(seed_int + index * 65_537)
     ring = 0.18 + (index % 5) * 0.075 + local.random() * 0.045
     angle = (index / count) * math.tau + frequency * 0.08 + local.uniform(-0.4, 0.4)
     jitter = noise * 0.045 * math.sin(t * local.uniform(0.5, 1.7) + index)
@@ -435,7 +565,7 @@ def _build_waveform(
 ) -> list[float]:
     """Synthesize a deterministic waveform shaped by the active modulation mode."""
 
-    rng = random.Random(seed_int ^ 0x5151_474E)
+    rng = SeededRng(seed_int ^ 0x5151_474E)
     samples: list[float] = []
     modulation = _normalize_modulation(modulation)
     for index in range(160):
@@ -446,17 +576,14 @@ def _build_waveform(
         static = (rng.random() - 0.5) * noise * 0.72
 
         if modulation == "fm":
-            # Frequency modulation: phase wobble from a slower modulator.
             modulator = math.sin((x * 1.4 + t * 0.55) * math.tau)
             fm_phase = (x * frequency * 2.8 + t * 0.32 + modulator * 0.55 * (1.0 + noise)) * math.tau
             sample = math.sin(fm_phase) * 0.58 + sub * 0.18 + static * 0.65
         elif modulation == "noise-burst":
-            # Sparse impulsive bursts riding a quiet carrier bed.
             burst_gate = 1.0 if (math.sin((x * 11.0 + t * 2.1 + seed_int % 7) * math.tau) > 0.72) else 0.12
             burst = (rng.random() - 0.5) * (0.55 + noise * 0.9) * burst_gate
             sample = carrier * 0.18 + pulse * 0.12 * burst_gate + burst + static * 0.4
         else:
-            # Amplitude modulation (default): envelope on the carrier.
             envelope = 0.55 + 0.45 * math.sin((x * 2.2 + t * 0.4) * math.tau)
             sample = (carrier * envelope * 0.52 + sub * 0.22 + pulse * 0.16 + static) * 0.9
 
@@ -471,7 +598,7 @@ def _build_spectrum(
     t: float,
     modulation: str = "am",
 ) -> list[dict[str, float]]:
-    rng = random.Random(seed_int ^ 0xBEEF)
+    rng = SeededRng(seed_int ^ 0xBEEF)
     bins: list[dict[str, float]] = []
     modulation = _normalize_modulation(modulation)
     for index in range(36):
@@ -483,12 +610,10 @@ def _build_spectrum(
         static = rng.random() * noise * 0.42
 
         if modulation == "fm":
-            # FM spreads energy into sidebands.
             sideband = 0.22 * math.exp(-((hz - frequency * 1.35) ** 2) / 1.6)
             sideband += 0.16 * math.exp(-((hz - frequency * 0.72) ** 2) / 1.4)
             amp = _clamp(0.04 + peak * 0.85 + harmonic * 0.7 + sideband + shimmer + static, 0.0, 1.0)
         elif modulation == "noise-burst":
-            # Bursts flatten the floor and sharpen transient peaks.
             floor = 0.08 + noise * 0.28 + rng.random() * 0.12
             spike = peak * (1.15 + 0.35 * math.sin(index * 1.7 + t * 2.4))
             amp = _clamp(floor + spike * 0.7 + harmonic * 0.25 + static, 0.0, 1.0)
@@ -503,7 +628,7 @@ def _build_links(packets: list[Packet]) -> list[dict[str, Any]]:
     links: list[dict[str, Any]] = []
     for left_index, left in enumerate(packets):
         for right in packets[left_index + 1 :]:
-            distance = math.dist((left.x, left.y), (right.x, right.y))
+            distance = math.hypot(left.x - right.x, left.y - right.y)
             phase_gap = abs(left.phase - right.phase)
             if distance < 0.24 and phase_gap < 0.36:
                 links.append(
@@ -566,7 +691,7 @@ def _signal_grade(coherence: float, interference: float) -> str:
     return "D"
 
 
-def _callsign(rng: random.Random, seed_int: int) -> str:
+def _callsign(rng: SeededRng, seed_int: int) -> str:
     prefix = rng.choice(CALLSIGN_PREFIXES)
     digits = str(seed_int % 997).zfill(3)
     suffix = rng.choice(("A", "X", "Q", "N", "V"))
@@ -583,7 +708,7 @@ def _normalize_modulation(modulation: str) -> str:
     return normalized if normalized in MODULATION_MODES else "am"
 
 
-def _packet_phrase(local: random.Random, mode: str, index: int) -> str:
+def _packet_phrase(local: SeededRng, mode: str, index: int) -> str:
     if mode == "numbers":
         group = " ".join(local.sample(NUMBER_GROUPS, k=3))
         return f"group {group}"
@@ -594,15 +719,21 @@ def _packet_phrase(local: random.Random, mode: str, index: int) -> str:
     if mode == "sstv":
         lines = ("scanline", "phosphor row", "image burst", "slowvision frame")
         return f"{local.choice(lines)} {index + local.randrange(1, 99):02d}"
+    if mode == "fax":
+        return f"{local.choice(FAX_FRAGMENTS)} {index + local.randrange(1, 24):02d}"
+    if mode == "beacon":
+        return f"{local.choice(BEACON_IDS)} {local.choice(CALLSIGN_PREFIXES)}"
     return f"{local.choice(SIGNAL_VERBS)} {local.choice(SIGNAL_OBJECTS)}"
 
 
-def _packet_band(local: random.Random, mode: str) -> str:
+def _packet_band(local: SeededRng, mode: str) -> str:
     bands = {
         "numbers": ("counted carrier", "group repeat", "cipher cadence", "station math"),
         "morse": ("dash weather", "dot lattice", "keyer drift", "relay echo"),
         "hex": ("dump stream", "nibble rain", "opcode haze", "checksum glow"),
         "sstv": ("slowscan drift", "phosphor wash", "image carrier", "frame bleed"),
+        "fax": ("chart roll", "thermal sweep", "isobar rain", "paper fade"),
+        "beacon": ("ident pulse", "skip beacon", "QRPP glow", "night marker"),
     }
     return local.choice(bands.get(mode, ("low velvet", "green carrier", "knife weather", "paper orbit")))
 
@@ -649,7 +780,7 @@ def _blend_dna(
 
 
 def _build_dream(
-    rng: random.Random,
+    rng: SeededRng,
     packets: list[Packet],
     stability: float,
     mode: str,
@@ -692,7 +823,7 @@ def _build_lissajous(
 
 
 def _build_challenge(seed_int: int, packets: list[Packet]) -> dict[str, Any]:
-    rng = random.Random(seed_int ^ 0xCAF1)
+    rng = SeededRng(seed_int ^ 0xCAF1)
     secret = rng.choice(CHALLENGE_WORDS)
     marker_index = seed_int % len(packets)
     marker = packets[marker_index]
@@ -706,7 +837,7 @@ def _build_challenge(seed_int: int, packets: list[Packet]) -> dict[str, Any]:
 def _build_constellation(
     packets: list[Packet],
     links: list[dict[str, Any]],
-) -> list[dict[str, float | str]]:
+) -> dict[str, list]:
     by_id = {packet.id: packet for packet in packets}
     stars: list[dict[str, float | str]] = []
     for packet in packets[:12]:
@@ -727,7 +858,7 @@ def _build_constellation(
 
 
 def _build_timeline(seed_int: int, t: float, stability: float, mode: str) -> list[dict[str, float | str]]:
-    rng = random.Random(seed_int ^ int(t * 1000))
+    rng = SeededRng(seed_int ^ int(t * 1000))
     points: list[dict[str, float | str]] = []
     for index in range(8):
         stamp = _round(max(0.0, t - (7 - index) * 0.42), 2)
@@ -743,7 +874,7 @@ def _build_timeline(seed_int: int, t: float, stability: float, mode: str) -> lis
 
 def _decoded_sentence(
     seed: str,
-    rng: random.Random,
+    rng: SeededRng,
     phase: float,
     stability: float,
     mode: str,
@@ -762,6 +893,16 @@ def _decoded_sentence(
             f"SSTV frame: {rng.randint(120, 320)} lines at {rng.randint(8, 16)}s — "
             f"ghost image forming at {int(stability * 100)}% lock."
         )
+    if mode == "fax":
+        return (
+            f"Fax: {rng.choice(FAX_FRAGMENTS)} rolling at {rng.randint(60, 180)} lpm — "
+            f"{int(stability * 100)}% contrast."
+        )
+    if mode == "beacon":
+        return (
+            f"Beacon: {rng.choice(BEACON_IDS)} {rng.choice(CALLSIGN_PREFIXES)} "
+            f"every {rng.randint(4, 12)}s — skip lock {int(stability * 100)}%."
+        )
     object_name = rng.choice(SIGNAL_OBJECTS)
     verb = rng.choice(SIGNAL_VERBS)
     if stability < 0.35:
@@ -775,9 +916,65 @@ def _decoded_sentence(
     return f"Decoded: {verb} {object_name} {condition}."
 
 
+def _build_ionosphere(
+    seed_int: int,
+    frequency: float,
+    noise: float,
+    t: float,
+    stability: float,
+) -> dict[str, Any]:
+    rng = SeededRng(seed_int ^ 0x10F0)
+    layers = ("D", "E", "F1", "F2")
+    layer = layers[int(seed_int % 4)]
+    muf = _round(frequency * (1.15 + rng.random() * 0.4), 2)
+    skip_km = _round(400 + frequency * 80 + rng.uniform(-80, 120), 1)
+    fade = _round(_clamp(noise * 0.55 + (1.0 - stability) * 0.4 + 0.05 * math.sin(t * 0.31), 0.0, 1.0))
+    return {"layer": layer, "muf": muf, "skipKm": skip_km, "fade": fade}
+
+
+def _rst(stability: float, noise: float, mode: str) -> dict[str, Any]:
+    readability = 1 + int(_clamp(stability, 0.0, 0.999) * 5)
+    strength = 1 + int(_clamp(1.0 - noise, 0.0, 0.999) * 9)
+    tone = 9 if mode in ("morse", "beacon") else None
+    code = f"{readability}{strength}{tone}" if tone is not None else f"{readability}{strength}"
+    return {"readability": readability, "strength": strength, "tone": tone, "code": code}
+
+
+def _s_meter(snr: float) -> str:
+    units = int(_clamp((snr + 6.0) / 4.2, 0, 9))
+    return f"S{units}"
+
+
+def _band_name(frequency: float) -> str:
+    if frequency < 3.0:
+        return "longwave"
+    if frequency < 7.0:
+        return "mediumwave"
+    if frequency < 12.0:
+        return "40m"
+    if frequency < 16.0:
+        return "20m"
+    return "15m"
+
+
+def _locator(seed_int: int) -> str:
+    a = LOCATOR_LETTERS[int(seed_int % 18)]
+    b = LOCATOR_LETTERS[int((seed_int // 18) % 18)]
+    c = str(int((seed_int // 324) % 10))
+    d = str(int((seed_int // 3240) % 10))
+    return f"{a}{b}{c}{d}"
+
+
 def _clamp(value: float, low: float, high: float) -> float:
     return max(low, min(high, value))
 
 
 def _round(value: float, digits: int = 4) -> float:
-    return round(value, digits)
+    """Half-up rounding so Python and JavaScript agree on display values."""
+
+    if not math.isfinite(value):
+        return value
+    sign = 1.0 if value >= 0 else -1.0
+    factor = 10**digits
+    scaled = abs(value) * factor
+    return sign * math.floor(scaled + 0.5) / factor
