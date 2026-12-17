@@ -26,6 +26,21 @@ class EngineParityTests(unittest.TestCase):
         js = js_json(["seed", seed]).strip()
         self.assertEqual(js, str(seed_to_int(seed)))
 
+    def test_unicode_boundary_and_relay_bytes(self):
+        seed = "夜" + "📡" * 280
+        self.assertEqual(js_json(["seed", seed]), str(seed_to_int(seed)))
+        values = dict(seed=seed, frequency=7.12, noise=0.4, packets=17, mode="voice",
+                      mix_seed="Écho 📻", mix_amount=0.25)
+        self.assertEqual(js_json(["relay", json.dumps(values)]), encode_relay(**values))
+
+    def test_challenge_marker_survives_interference(self):
+        values = dict(seed="alpha", mix_seed="beta", mix_amount=0.93, packets=40)
+        py = build_transmission(**values)
+        js = json.loads(js_json([json.dumps(values)]))
+        self.assertEqual(py["challenge"], js["challenge"])
+        for result in (py, js):
+            self.assertIn(result["challenge"]["markerPacket"], {p["id"] for p in result["packets"]})
+
     def test_transmission_payload_matches(self):
         payload = {
             "seed": "glass antenna",

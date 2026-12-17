@@ -180,7 +180,7 @@ export function listPresets() {
 export function normalizeSeed(seed) {
   const text = String(seed ?? "").trim();
   if (!text) return DEFAULT_SEED;
-  if (text.length > MAX_SEED_LENGTH) return text.slice(0, MAX_SEED_LENGTH);
+  if (text.length > MAX_SEED_LENGTH) return [...text].slice(0, MAX_SEED_LENGTH).join("");
   return text;
 }
 
@@ -192,10 +192,10 @@ export function seedToInt(seed) {
 
 export function encodeRelay({
   seed,
-  frequency,
-  noise,
-  packets,
-  mode,
+  frequency = 7.13,
+  noise = 0.32,
+  packets = 18,
+  mode = "voice",
   mixSeed = "",
   mix_seed = "",
   mixAmount = 0,
@@ -219,31 +219,29 @@ export function encodeRelay({
 }
 
 export function decodeRelay(code) {
-  const padded = String(code || "").trim() + "=".repeat((4 - (String(code || "").trim().length % 4)) % 4);
-  const raw = JSON.parse(b64urlDecode(padded));
+  const clean = String(code || "").trim();
+  const padded = clean + "=".repeat((4 - clean.length % 4) % 4);
+  let raw = JSON.parse(b64urlDecode(padded));
   if (Array.isArray(raw)) {
-    const mixRaw = String(raw[7] ?? "");
-    return {
-      seed: normalizeSeed(String(raw[1] ?? DEFAULT_SEED)),
-      frequency: Number(raw[2] ?? 7.13),
-      noise: Number(raw[3] ?? 0.32),
-      packets: Number.parseInt(String(raw[4] ?? 18), 10),
-      mode: normalizeMode(String(raw[5] ?? "voice")),
-      modulation: normalizeModulation(String(raw[6] ?? "am")),
-      mix_seed: mixRaw.trim() ? normalizeSeed(mixRaw) : "",
-      mix_amount: Number(raw[8] ?? 0),
-    };
+    if (raw[0] !== "1" || raw.length < 6) throw new Error("Unsupported relay");
+    const [, seed, frequency, noise, packets, mode, modulation, mix_seed, mix_amount] = raw;
+    raw = { seed, frequency, noise, packets, mode, modulation, mix_seed, mix_amount };
   }
-  const mixRaw = String(raw.mix_seed ?? "");
+  if (typeof raw?.seed !== "string" || typeof (raw.mix_seed ?? "") !== "string") {
+    throw new Error("Invalid relay");
+  }
+  const frequency = Number(raw.frequency ?? 7.13);
+  const noise = Number(raw.noise ?? 0.32);
+  const packets = Number(raw.packets ?? 18);
+  const mix_amount = Number(raw.mix_amount ?? 0);
+  if (![frequency, noise, mix_amount].every(Number.isFinite) || !Number.isInteger(packets)) {
+    throw new Error("Invalid relay settings");
+  }
   return {
-    seed: normalizeSeed(String(raw.seed ?? DEFAULT_SEED)),
-    frequency: Number(raw.frequency ?? 7.13),
-    noise: Number(raw.noise ?? 0.32),
-    packets: Number.parseInt(String(raw.packets ?? 18), 10),
-    mode: normalizeMode(String(raw.mode ?? "voice")),
-    modulation: normalizeModulation(String(raw.modulation ?? "am")),
-    mix_seed: mixRaw.trim() ? normalizeSeed(mixRaw) : "",
-    mix_amount: Number(raw.mix_amount ?? 0),
+    seed: normalizeSeed(raw.seed), frequency, noise, packets, mix_amount,
+    mode: normalizeMode(raw.mode),
+    modulation: normalizeModulation(raw.modulation),
+    mix_seed: raw.mix_seed?.trim() ? normalizeSeed(raw.mix_seed) : "",
   };
 }
 
@@ -411,6 +409,7 @@ function blendTransmissions(primary, secondary, mixAmount, mixSeed) {
     packets: mergedPackets,
     links,
     analysis,
+    challenge: buildChallenge(seedToInt(primary.seed), mergedPackets),
     constellation: buildConstellation(mergedPackets, links),
     vu: roundTo(clamp(stability * 0.65 + averageFromWaveform(waveform) * 0.35, 0, 1)),
     mix: { seed: mixSeed.trim(), amount: roundTo(blend) },
@@ -687,7 +686,7 @@ function buildChallenge(seedInt, packets) {
   const markerIndex = Number(seedInt % BigInt(packets.length));
   const marker = packets[markerIndex];
   return {
-    hint: `One packet whispers a hidden word. Strongest glyph: ${marker.glyph}.`,
+    hint: `Look for the hidden word in a packet marked ${marker.glyph}.`,
     secretWord: secret,
     markerPacket: marker.id,
   };
@@ -937,3 +936,17 @@ function rotr(value, bits) {
 }
 
 export { sha256Hex as _sha256Hex, roundTo as _roundTo, clamp as _clamp };
+
+// Only the spectral bins are needed for the pre-roll of the waterfall.
+export function spectrumAt(station, t) {
+  const { frequency, noise, modulation, mix_seed, mix_amount } = station;
+  const primary = buildSpectrum(seedToInt(station.seed), frequency, noise, t, modulation);
+  if (!mix_seed || mix_amount <= 0.01) return primary;
+  const secondary = buildSpectrum(
+    seedToInt(mix_seed), Math.min(19.9, frequency * (1 + mix_amount * 0.08)),
+    Math.min(1, noise + mix_amount * 0.18), t, modulation,
+  );
+  return primary.map(({ hz, amp }, i) => ({
+    hz, amp: roundTo(amp * (1 - mix_amount) + secondary[i].amp * mix_amount),
+  }));
+}

@@ -6,9 +6,9 @@
   "type": "module",
   "scripts": {
     "start": "PYTHONPATH=src python3 -m murmurarium --port 8765 --host 127.0.0.1",
-    "test": "PYTHONPATH=src python3 -m unittest discover -s tests",
+    "test": "PYTHONPATH=src python3 -m unittest discover -s tests && node --test tests/*.test.js",
     "test:pytest": "PYTHONPATH=src python3 -m pytest -q",
-    "check:js": "node --check web/app.js && node --check web/engine.js"
+    "check:js": "for file in web/*.js; do node --check $file || exit 1; done"
   },
   "keywords": [
     "generative-audio",

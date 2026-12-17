@@ -7,6 +7,7 @@ from collections import defaultdict, deque
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+import math
 from pathlib import Path
 import threading
 import time
@@ -37,6 +38,11 @@ _RATE_LOCK = threading.Lock()
 _RATE_HITS: dict[str, deque[float]] = defaultdict(deque)
 _RATE_WINDOW_SEC = 10.0
 _RATE_MAX_HITS = 120
+
+
+class ReceiverServer(ThreadingHTTPServer):
+    # A cold page fetch requests the ES modules and typefaces concurrently.
+    request_queue_size = 64
 
 
 class SignalLabHandler(SimpleHTTPRequestHandler):
@@ -104,29 +110,27 @@ class SignalLabHandler(SimpleHTTPRequestHandler):
                 status=HTTPStatus.TOO_MANY_REQUESTS,
             )
             return
-        if parsed.path == "/api/relay/decode":
-            length = int(self.headers.get("Content-Length", "0"))
-            body = self.rfile.read(length) if length else b"{}"
-            try:
-                payload = json.loads(body.decode("utf-8"))
-                station = decode_relay(str(payload.get("code", "")))
-            except (json.JSONDecodeError, ValueError) as exc:
-                self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
-                return
-            self._send_json({"station": station})
+        if parsed.path not in {"/api/relay/decode", "/api/dna/compare"}:
+            self.send_error(HTTPStatus.NOT_FOUND)
             return
-        if parsed.path == "/api/dna/compare":
+        try:
             length = int(self.headers.get("Content-Length", "0"))
-            body = self.rfile.read(length) if length else b"{}"
-            try:
-                payload = json.loads(body.decode("utf-8"))
-                result = compare_dna(str(payload.get("left", "")), str(payload.get("right", "")))
-            except json.JSONDecodeError as exc:
-                self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
-                return
-            self._send_json(result)
+            if not 0 < length <= 16_384:
+                raise ValueError("Expected a JSON body up to 16 KiB")
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            if not isinstance(payload, dict):
+                raise ValueError("Expected an object")
+            if parsed.path == "/api/relay/decode":
+                result = {"station": decode_relay(payload.get("code", ""))}
+            else:
+                left, right = payload.get("left", ""), payload.get("right", "")
+                if not isinstance(left, str) or not isinstance(right, str):
+                    raise ValueError("Expected DNA strings")
+                result = compare_dna(left, right)
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            self._send_json({"error": "Invalid request payload"}, status=HTTPStatus.BAD_REQUEST)
             return
-        self.send_error(HTTPStatus.NOT_FOUND)
+        self._send_json(result)
 
     def _client_ip(self) -> str:
         return self.client_address[0] if self.client_address else "unknown"
@@ -167,6 +171,9 @@ class SignalLabHandler(SimpleHTTPRequestHandler):
         frequency = _parse_float(params.get("frequency", ["7.13"])[0], default=7.13)
         noise = _parse_float(params.get("noise", ["0.32"])[0], default=0.32)
         t = _parse_float(params.get("t", ["0"])[0], default=0.0)
+        if abs(t) > 1e12:
+            self._send_json({"error": "Time out of range"}, status=HTTPStatus.BAD_REQUEST)
+            return
         mode = params.get("mode", ["voice"])[0]
         modulation = params.get("modulation", ["am"])[0]
         mix_seed = params.get("mix_seed", [""])[0]
@@ -208,14 +215,13 @@ class SignalLabHandler(SimpleHTTPRequestHandler):
         interval = _parse_float(params.get("interval", ["0.5"])[0], default=0.5)
         interval = max(0.2, min(interval, 2.0))
 
-        self.send_response(HTTPStatus.OK)
-        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-        self.send_header("Cache-Control", "no-cache")
-        self.send_header("Connection", "keep-alive")
-        self.end_headers()
-
-        started = time.monotonic()
         try:
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "keep-alive")
+            self.end_headers()
+            started = time.monotonic()
             while True:
                 elapsed = time.monotonic() - started
                 payload = build_transmission(
@@ -274,7 +280,8 @@ def _parse_int(value: str, default: int) -> int:
 
 def _parse_float(value: str, default: float) -> float:
     try:
-        return float(value)
+        parsed = float(value)
+        return parsed if math.isfinite(parsed) else default
     except ValueError:
         return default
 
@@ -294,7 +301,7 @@ def create_server(
             "rate_limit_enabled": bool(rate_limit),
         },
     )
-    return ThreadingHTTPServer((host, port), handler)
+    return ReceiverServer((host, port), handler)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -324,8 +331,12 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="Disable the simple API request rate limiter.",
     )
-    parser.add_argument("--json", action="store_true", help="Print one transmission as JSON and exit.")
-    parser.add_argument("--seed", default=DEFAULT_SEED, help="Station phrase for --json.")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--json", action="store_true", help="Print one transmission as JSON and exit.")
+    action.add_argument("--write-postcard", type=Path, metavar="NEW.wav", help="Encode a station and message.")
+    action.add_argument("--read-postcard", type=Path, metavar="FILE.wav", help="Decode a postcard as JSON.")
+    parser.add_argument("--message", help="Message for --write-postcard (up to 240 UTF-8 bytes).")
+    parser.add_argument("--seed", default=DEFAULT_SEED, help="Station phrase for a transmission or postcard.")
     parser.add_argument("--frequency", default=7.13, type=float)
     parser.add_argument("--noise", default=0.32, type=float)
     parser.add_argument("--packets", default=18, type=int)
@@ -335,6 +346,25 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--mix-seed", default="")
     parser.add_argument("--mix-amount", default=0.0, type=float)
     args = parser.parse_args(argv)
+
+    if args.message is not None and not args.write_postcard:
+        parser.error("--message requires --write-postcard")
+    if args.read_postcard or args.write_postcard:
+        from .postcard import read_postcard, write_postcard
+
+        try:
+            if args.read_postcard:
+                print(json.dumps(read_postcard(args.read_postcard), ensure_ascii=False))
+            else:
+                write_postcard(
+                    args.write_postcard, args.message or "", seed=args.seed, frequency=args.frequency,
+                    noise=args.noise, packets=args.packets, mode=args.mode, modulation=args.modulation,
+                    mix_seed=args.mix_seed, mix_amount=args.mix_amount,
+                )
+                print(f"Wrote {args.write_postcard}")
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
+        return
 
     if args.json:
         payload = build_transmission(

@@ -1,149 +1,117 @@
 # Murmurarium
 
-**Spectral Switchboard 1.0** · deterministic generative radio console
+Tune stations that should not be broadcasting yet. A phrase and a handful of dial settings generate a repeatable fictional broadcast. The website runs entirely in the browser. The Python CLI and optional HTTP API use the same station model.
 
-Tune stations that should not be broadcasting yet. The same phrase always
-unlocks the same callsign, waveform, DNA, and dream — in the browser and in
-the Python CLI.
+![The radio console tuned to Garden at 7.13 MHz, showing the live trace and waterfall](docs/receiver.png)
 
-**Website:** [https://sebby1770.github.io/murmurarium/](https://sebby1770.github.io/murmurarium/)
+## Run locally
 
-No server required for the site. `web/engine.js` is a bit-identical port of
-`src/murmurarium/simulation.py`.
+Use Python 3.10 or newer. No runtime packages are required.
 
----
-
-## Open the console
-
-| Path | How |
-| --- | --- |
-| GitHub Pages | [sebby1770.github.io/murmurarium](https://sebby1770.github.io/murmurarium/) |
-| Local static | open `web/index.html` via any static server, or `python -m murmurarium` |
-| Python API | `PYTHONPATH=src python -m murmurarium --port 8765` |
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
-python -m murmurarium --port 8765 --host 127.0.0.1
+```sh
+PYTHONPATH=src python3 -m murmurarium --host 127.0.0.1 --port 8765
 ```
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765).
+Open [the receiver](http://127.0.0.1:8765/). With npm installed, `npm start` runs the same command.
 
-Dump one transmission without serving:
+For the website alone, serve `web/` with `python3 -m http.server 8765 --bind 127.0.0.1 --directory web`. The relative asset paths also work under the [GitHub Pages project path](https://sebby1770.github.io/murmurarium/). Use HTTP or HTTPS so the browser can load ES modules.
 
-```bash
-PYTHONPATH=src python -m murmurarium --json --seed "glass antenna" --t 1.25
+## Send a station through sound
+
+![A postcard from VX-071-X with its measured tones, decoded note and bit inspector](docs/postcard.png)
+
+1. Open **Audio postcards** from a tuned receiver or [start with an example](http://127.0.0.1:8765/postcard.html). Write up to 240 UTF-8 bytes. A rising chirp and a chord for each byte carry the note and station settings, including the second signal in a mix.
+2. Press **Play**. The monitor measures the frequencies in the generated audio. Try **1-bit errors**, then **2-bit error**. The first example recovers the note, the second withholds it. Select a column and flip individual bits to see which ones the receiver can repair.
+3. Choose **Clean** for an intact copy, then **Download WAV**. The file includes any selected damage. Drop it back onto the page or choose **Open WAV**. Use **Tune in** to restore the station, or **Remix postcard** to write a reply. The main receiver's Audio WAV export is a separate musical recording.
+4. For an experimental acoustic transfer, choose **Listen nearby → Start listening** on a second device. Play a short postcard on a speaker within ten seconds and choose **Decode** when it ends. This requires HTTPS or localhost and microphone permission. Capture stops on cancel, leaving the tab or after 58 seconds. Audio is processed locally. Room echoes, device filters and lossy compression can disrupt reception.
+
+Anyone with the WAV can read the note and station settings. The checksum detects damage and provides no confidentiality or proof of authorship. Keep the original PCM file for reliable transfers.
+
+The browser and Python can exchange the same recordings. The CLI creates a new file and refuses to overwrite one.
+
+```sh
+PYTHONPATH=src python3 -m murmurarium --write-postcard pier.wav \
+  --seed "midnight tide" --frequency 8.871 --mode morse --modulation fm \
+  --message "I left the lantern on at the end of the pier."
+PYTHONPATH=src python3 -m murmurarium --read-postcard pier.wav
 ```
 
----
+The CLI reads mono 16-bit PCM at 24 kHz. The browser accepts integer PCM WAV at 8–96 kHz, mono or stereo, up to 24 MiB. Both accept recordings up to one minute with the chirp in the first two seconds. See the [M1 signal format](docs/audio-postcards.md) for the byte layout and decoding rules.
 
-## What's new in 1.0
+## First transmission
 
-- **Onboard engine** — the website runs fully static (GitHub Pages)
-- **Python ↔ JS parity** — same seed, same station
-- **Night hunt** — five UTC-daily targets with hints and confirmations
-- **QSL cards** — download a confirmation PNG (callsign, RST, DNA, trace)
-- **Logbook** — local QSO log
-- **Fax + beacon** modes
-- **Ionosphere / RST / S-meter / band** in the HUD
-- **Click the spectrum to tune**, arrow keys to nudge frequency and noise
-- **Mobile desk** — stage first, slide-up receiver
-- **Relative assets** so project Pages actually loads
+1. **Tune** a preset or type a phrase. Drag across the spectrum or waterfall, enter a frequency in MHz or fine-tune with the step buttons. Noise changes reception. Packets change the number of bursts.
+2. **Listen** starts an eight-second loop synthesized from packet tones and strengths. The volume slider controls monitoring. **Export → Audio WAV** renders the same score at full level as mono 24 kHz, 16-bit PCM. Voice mode generates text and tones without speech synthesis.
+3. **Mix signal** combines your station with a second phrase. Try FM with Midnight, or switch to Fax or SSTV to see a generated scan in the Image view.
+4. **Radar** shows packet contacts. Choose one to read its message. The keyboard-accessible list under **Station tools → Inspect packets** includes each glyph and burst strength. Find the packet carrying a whisper and type its word to solve the challenge.
+5. **Phase** pairs an XY trace with a constellation of linked packets. **Station tools** also shows signal statistics, relay codes, station DNA, a dream journal and recent stations.
 
-Kept from 0.8: AM/FM/noise-burst, waterfall, phosphor, Lissajous, DNA, dreams,
-relay codes, bookmarks, session I/O, WAV, challenges, gallery.
+### Record and revisit
 
----
-
-## Architecture
-
-```text
-┌──────────────────────────┐     identical math      ┌──────────────────────────┐
-│  src/murmurarium         │ ◄─────────────────────► │  web/engine.js           │
-│  simulation.py + rng.py  │   SplitMix64 + SHA-256  │  (GitHub Pages)          │
-│  server.py (optional)    │                         │  app.js console          │
-└──────────────────────────┘                         └──────────────────────────┘
-```
-
-Seeds hash with SHA-256. A SplitMix64 stream shared by Python and JavaScript
-means the CLI and the website emit the same packets.
-
----
-
-## Features
-
-- Deterministic stations from any phrase (unicode, max 256 chars)
-- Modes: voice · numbers · morse · hex · SSTV · fax · beacon
-- Modulation: AM · FM · noise-burst
-- Waterfall, phosphor trails, Lissajous XY, constellation, fax roll
-- Station DNA, dream log, decode challenges, leaderboard
-- Relay codes (v1 compact payloads; 0.8 JSON codes still decode)
-- Night hunt, QSL cards, logbook
-- Bookmark banks, session export/import, shareable URLs
-- WAV export, gallery, mix/interference blending
-- Accessibility: ARIA, skip link, `prefers-reduced-motion`
-
----
+- **Record** captures the settings and simulation time at each receiver update. Change stations, stop, press Play or drag the seek slider. **Return to live** restores the station you were on. Manually tuning during playback exits the preview.
+- The tape holds the most recent 240 frames. Recording again appends frames. Playback reconstructs the signal from those settings and caps long gaps at two seconds. The tape stores simulation data, not microphone input. Save a session to keep it across reloads.
+- **Library** searches bookmarks, gallery stations and logged contacts. The bookmark button toggles a station. Gallery saves include mix settings. **QSL card** creates a PNG reception report and can log the contact.
+- **Night hunt** offers five signals per UTC day. Select a target to load the phrase, mode and modulation, then tune the stated frequency. Confirmations are local. The **Daily station** preset changes separately.
+- **Export** offers scope PNG, WAV, signal JSON, QSL card and session JSON. Importing a session replaces the included collections and tape, and merges confirmations for the current UTC date. Version 1 sessions still load. Imports are limited to 2 MiB.
+- A station URL or relay code contains the station phrases and settings. Use a session file for the full library. Keep session files private if your phrases are personal.
 
 ## Keyboard
 
 | Key | Action |
 | --- | --- |
-| `S` | Scan random station |
-| `A` | Auto-scan |
-| `F` | Freeze / resume |
-| `L` | Live tick |
-| `C` | Capture PNG |
-| `W` | Export WAV |
-| `B` | Bookmark |
-| `E` | Export session |
-| `Q` | QSL card |
-| `H` | Tune next hunt target |
-| `↑` `↓` | Nudge frequency |
-| `←` `→` | Nudge noise |
-| `?` | Keyboard map |
-| `Esc` | Close overlays |
+| S / A | Scan once / toggle auto-scan |
+| F / L | Freeze or resume / toggle fast updates |
+| M / R | Listen or mute / record or stop tape |
+| ↑ ↓ / ← → | Adjust frequency / noise |
+| B / H | Toggle bookmark / load next hunt target |
+| C / W / Q | Save scope PNG / save WAV / open QSL card |
+| E | Export session |
+| ? / Esc | Shortcuts / close dialog |
 
-Click the spectrum to tune. Click a packet to inspect.
+Reduced motion starts the display frozen. Tuning still updates the display. Use Resume to enable receiver ticks.
 
----
+## Python CLI and HTTP API
 
-## API (optional Python server)
+Dump one packet set without starting the server.
 
-| Method | Path | Description |
-| --- | --- | --- |
-| `GET` | `/api/health` | Health probe |
-| `GET` | `/api/transmission` | Full transmission payload |
-| `GET` | `/api/stream` | SSE stream |
-| `GET` | `/api/presets` | Built-in + daily event presets |
-| `GET` | `/api/hunt` | UTC night-hunt targets |
-| `GET` | `/api/relay` | Encode station to relay code |
-| `POST` | `/api/relay/decode` | Restore a station |
-| `POST` | `/api/dna/compare` | Hash overlap score |
+```sh
+PYTHONPATH=src python3 -m murmurarium --json --seed "glass antenna" --t 1.25
+```
 
----
+| Request | Result |
+| --- | --- |
+| GET `/api/health` | Health probe |
+| GET `/api/transmission` | Transmission with waveform, spectrum, packets, DNA, dream and analysis |
+| GET `/api/stream` | Server-sent events |
+| GET `/api/presets` | Built-in and daily event presets |
+| GET `/api/hunt` | UTC night hunt |
+| GET `/api/relay` | Encoded station settings |
+| POST `/api/relay/decode` | Station decoded from a JSON object with a `code` field |
+| POST `/api/dna/compare` | Positional match between `left` and `right` strings |
 
-## Tests
+For a repeatable sample try [a mixed station at 1.25 seconds](http://127.0.0.1:8765/api/transmission?seed=glass%20antenna&mix_seed=north&mix_amount=0.42&t=1.25). The engine trims phrases to 256 Unicode code points, hashes the lowercased seed with SHA-256 and uses SplitMix64 for the simulation. Modes include voice, numbers, Morse, hex, SSTV, fax and beacon. Modulation options are AM, FM and noise-burst.
 
-```bash
-PYTHONPATH=src python -m unittest discover -s tests
-PYTHONPATH=src pytest -q
-node --check web/engine.js
-node --check web/app.js
+## Development
+
+```sh
 npm test
+npm run check:js
+# Python only
+PYTHONPATH=src python3 -m unittest discover -s tests
 ```
 
-Parity tests compare Python and `web/engine.js` on callsign, DNA, phrases,
-waveforms, relay codes, and the daily hunt.
+With Node 20+ available, parity tests run the JavaScript port against the Python engine. The Node suite also checks synthesized audio, WAV headers, spectra, hunts, old links, saved sessions and replay.
 
----
+| Path | Responsibility |
+| --- | --- |
+| `src/murmurarium/` | Python simulation, random stream, CLI and HTTP server |
+| `web/engine.js` | Deterministic browser model |
+| `web/receiver.js` | Station normalization, session validation and tape helpers |
+| `web/scope.js`, `web/instruments.js`, `web/card.js` | Scope drawing, dial, controls and QSL graphics |
+| `web/audio.js` | Monitor synthesis and WAV encoding |
+| `web/postcard-codec.js`, `src/murmurarium/postcard.py` | M1 encoders, error correction and receivers |
+| `web/postcard-worker.js`, `web/nearby.js`, `web/pcm-input.js` | Background decoding and optional microphone input |
+| `web/postcard.js`, `web/postcard-display.js` | Postcard editor, stamp, spectrum and bit inspector |
+| `web/app.js` | Controls, library, recording and playback |
 
-## Project shape
-
-```text
-src/murmurarium/     Python simulation, RNG, optional HTTP server
-web/                 Static GitHub Pages console (engine.js + app.js)
-tests/               unittest + JS dump helper for parity
-.github/workflows/   CI + Pages deploy
-```
+MIT. Locally bundled Space Grotesk and IBM Plex Mono include their respective licenses in `web/fonts/`.

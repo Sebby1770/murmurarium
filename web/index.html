@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#05070c">
+    <meta name="theme-color" content="#101214">
     <meta name="description" content="Murmurarium is a deterministic radio console. Tune stations that should not be broadcasting yet.">
     <title>Murmurarium — Spectral Switchboard</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -19,367 +19,195 @@
     <meta name="twitter:title" content="Murmurarium">
     <meta name="twitter:description" content="A deterministic radio console in the browser.">
     <meta name="twitter:image" content="https://sebby1770.github.io/murmurarium/og.jpg">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
-    <a class="skip-link" href="#controls">Skip to controls</a>
-    <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
-
-    <div id="help-overlay" class="overlay" hidden>
-      <div class="overlay-card" role="dialog" aria-labelledby="help-title">
-        <div class="section-title">
-          <h3 id="help-title">Keyboard</h3>
-          <button id="help-close" type="button">Close</button>
-        </div>
-        <dl class="help-map">
-          <div><dt>S</dt><dd>Scan a random station</dd></div>
-          <div><dt>A</dt><dd>Auto-scan</dd></div>
-          <div><dt>F</dt><dd>Freeze / resume</dd></div>
-          <div><dt>L</dt><dd>Live tick (fast local stream)</dd></div>
-          <div><dt>C</dt><dd>Capture stage PNG</dd></div>
-          <div><dt>W</dt><dd>Export WAV</dd></div>
-          <div><dt>B</dt><dd>Bookmark</dd></div>
-          <div><dt>E</dt><dd>Export session</dd></div>
-          <div><dt>Q</dt><dd>QSL card</dd></div>
-          <div><dt>H</dt><dd>Tune next hunt target</dd></div>
-          <div><dt>↑ ↓</dt><dd>Nudge frequency</dd></div>
-          <div><dt>← →</dt><dd>Nudge noise</dd></div>
-          <div><dt>?</dt><dd>This map</dd></div>
-        </dl>
-        <p class="muted">Click the spectrum to tune. Click a packet to inspect. Everything runs in the browser — no server required.</p>
+    <a class="skip-link" href="#seed">Skip to tuning controls</a>
+    <header>
+      <div class="layout mast">
+        <h1><img src="./favicon.svg" alt="" width="36" height="36">Murmurarium</h1>
+        <nav aria-label="Receiver tools">
+          <a class="postcard-link" href="./postcard.html" data-icon="mail" title="Send a message through sound">Audio postcards</a>
+          <button data-open="hunt" data-icon="moon">Night hunt <span id="hunt-progress"></span></button>
+          <button data-open="library" data-icon="bookmark">Library</button>
+          <button data-open="tools" data-icon="layers">Station tools</button>
+        </nav>
+        <time id="utc-clock"></time>
+        <button class="icon" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" data-icon="keys" data-open="help"></button>
+        <button data-icon="export" data-open="export">Export</button>
       </div>
-    </div>
-
-    <div id="qsl-overlay" class="overlay" hidden>
-      <div class="overlay-card qsl-card" role="dialog" aria-labelledby="qsl-title">
-        <div class="section-title">
-          <h3 id="qsl-title">QSL card</h3>
-          <div class="qsl-actions">
-            <button id="qsl-download" type="button">Download PNG</button>
-            <button id="qsl-close" type="button">Close</button>
+    </header>
+    <main class="layout">
+      <div class="workspace">
+        <section class="panel stage" aria-label="Receiver">
+          <div class="dial">
+            <div class="readout">
+              <div class="ident"><span class="dot"></span><span id="status">Live</span><span id="callsign"></span></div>
+              <div class="frequency"><svg id="digits" viewBox="0 0 228 60" aria-hidden="true"></svg><span id="frequency-label" class="sr"></span>MHz</div>
+            </div>
+            <div class="meter">
+              <div class="row"><span id="band"></span><strong id="s-meter"></strong><span id="snr"></span></div>
+              <div id="vu-meter" role="meter" aria-label="Signal level" aria-valuemin="0" aria-valuemax="100"><div id="vu-fill"></div></div>
+            </div>
+            <div class="listen">
+              <button id="sound" class="primary" data-icon="sound" aria-pressed="false"><span>Listen</span></button>
+              <input id="volume" type="range" min="0" max="1" step=".01" value=".45" aria-label="Volume">
+            </div>
           </div>
-        </div>
-        <canvas id="qsl-canvas" width="1200" height="675" aria-label="QSL confirmation card"></canvas>
+          <div class="tabs">
+            <div role="group" aria-label="Scope display">
+              <button data-view="spectrum" data-icon="wave" aria-pressed="true">Spectrum</button>
+              <button data-view="radar" data-icon="radar" aria-pressed="false">Radar</button>
+              <button data-view="phase" data-icon="orbit" aria-pressed="false">Phase</button>
+              <button data-view="image" hidden aria-pressed="false">Image</button>
+            </div>
+            <button id="freeze" data-icon="pause" aria-pressed="false" title="Freeze or resume (F)" aria-label="Freeze or resume"><span>Freeze</span></button>
+            <button id="fullscreen" class="icon" data-icon="expand" title="Expand display" aria-label="Expand display"></button>
+          </div>
+          <div class="screen">
+            <canvas id="scope" role="img" aria-label="Signal waveform and waterfall. Click or drag across the frequency scale to tune."></canvas>
+          </div>
+          <div class="decode">
+            <div class="row"><h2 data-icon="terminal">Decoded transmission</h2>
+              <button id="copy-text" data-icon="copy" class="icon" title="Copy decoded text" aria-label="Copy decoded text"></button>
+            </div>
+            <p id="decoded"></p>
+          </div>
+        </section>
+        <section class="panel controls" aria-label="Tuning controls">
+          <div class="row">
+            <h2 data-icon="sliders">Receiver</h2>
+            <div class="actions">
+              <button id="bookmark-save" class="icon" data-icon="bookmark" title="Bookmark station (B)" aria-label="Bookmark station"></button>
+              <button id="share" class="icon" data-icon="share" title="Copy station link" aria-label="Copy station link"></button>
+            </div>
+          </div>
+          <label>Station phrase<input type="text" id="seed" autocomplete="off" maxlength="512" placeholder="Type a station phrase"></label>
+          <div class="pair scans">
+            <button id="scan" data-icon="shuffle" title="Random station (S)">Scan</button>
+            <button id="auto-scan" data-icon="repeat" aria-pressed="false" title="Auto-scan (A)">Auto-scan</button>
+          </div>
+          <div class="pair">
+            <label>Mode<select id="mode"><option value="voice">Voice</option><option value="numbers">Numbers</option><option value="morse">Morse</option><option value="hex">Hex</option><option value="sstv">SSTV</option><option value="fax">Fax</option><option value="beacon">Beacon</option></select></label>
+            <label>Modulation<select id="modulation"><option value="am">AM</option><option value="fm">FM</option><option value="noise-burst">Noise burst</option></select></label>
+          </div>
+          <div class="ranges">
+            <div class="tune">
+              <div class="row">
+                <label for="frequency">Frequency</label>
+                <div class="stepper">
+                  <button id="minus" aria-label="Down 0.01 MHz">−</button>
+                  <input type="number" id="direct" aria-label="Tune frequency in MHz" step=".001" min="1" max="19.9">
+                  <button id="plus" aria-label="Up 0.01 MHz">+</button>
+                </div>
+              </div>
+              <input id="frequency" type="range" min="1" max="19.9" step=".01">
+            </div>
+            <label for="noise"><span class="row">Noise<output id="noise-value"></output></span><input type="range" aria-label="Noise level" id="noise" min="0" max="1" step=".001"></label>
+            <label for="packets"><span class="row">Packets<output id="packets-value"></output></span><input type="range" aria-label="Packet count" id="packets" min="6" max="40"></label>
+          </div>
+          <div class="pair extras">
+            <button data-open="mix" data-icon="mix" id="mix-open">Mix signal</button>
+            <button id="qsl-open" data-icon="card">QSL card</button>
+          </div>
+        </section>
       </div>
-    </div>
-
-    <main class="app-shell">
-      <section class="stage" aria-label="Signal console display">
-        <div class="stage-photo" aria-hidden="true"></div>
-        <canvas id="phosphor-canvas" aria-hidden="true"></canvas>
-        <canvas id="waterfall-canvas" aria-hidden="true"></canvas>
-        <canvas id="signal-canvas" role="img" aria-label="Oscilloscope, spectrum, and radar display"></canvas>
-        <div class="scanlines" aria-hidden="true"></div>
-        <div class="hud-bar" aria-label="Receiver HUD">
-          <span id="utc-clock">00:00:00Z</span>
-          <span id="hud-call">—</span>
-          <span id="hud-band">40m</span>
-          <span id="s-meter">S0</span>
-          <span id="rst-code">59</span>
-          <span id="snr-value">— dB</span>
-          <span id="ion-layer">F2</span>
-          <span id="hunt-hud">hunt 0/5</span>
+      <section id="presets" aria-label="Station presets">
+        <div class="row">
+          <h2 data-icon="radio">Station presets</h2>
+          <button class="text" id="event-seed" data-icon="sun">Daily station</button>
         </div>
-        <div class="vu-meter" role="meter" aria-label="Signal level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-          <div id="vu-fill" class="vu-fill"></div>
-        </div>
-        <div class="readout" aria-live="polite">
-          <p class="kicker">Murmurarium · Spectral Switchboard 1.0</p>
-          <h1 id="decoded">Waiting for the carrier to blink...</h1>
-          <p id="hover-text">Move over a packet to inspect the burst. Click the spectrum to tune.</p>
-        </div>
-        <button id="desk-toggle" class="desk-toggle" type="button" aria-expanded="false">Desk</button>
+        <div id="preset-grid"></div>
       </section>
-
-      <aside id="controls" class="controls" aria-label="Signal controls">
-        <header class="panel-header">
-          <div>
-            <p class="kicker">Receiver</p>
-            <h2>Live Signal Desk</h2>
-          </div>
-          <span id="palette-name" class="status-pill" aria-label="Active palette">tuning</span>
-        </header>
-
-        <p class="site-credit">
-          Static site · same engine as the Python CLI ·
-          <a href="https://github.com/Sebby1770/murmurarium">GitHub</a>
-        </p>
-
-        <section class="hunt-panel" aria-label="Night hunt">
-          <div class="section-title">
-            <h3>Night Hunt</h3>
-            <span id="hunt-progress">0 / 5</span>
-          </div>
-          <p id="hunt-date" class="muted">UTC day</p>
-          <ol id="hunt-list" class="hunt-list"></ol>
-          <div class="hunt-actions">
-            <button id="hunt-next" type="button">Tune next</button>
-            <button id="log-qso" type="button">Log QSO</button>
-            <button id="qsl-open" type="button">QSL card</button>
-          </div>
-        </section>
-
-        <label class="field" for="seed">
-          <span>Station phrase</span>
-          <input id="seed" type="text" value="numbers station for houseplants" autocomplete="off" maxlength="256" aria-describedby="hover-text">
-        </label>
-
-        <div class="field-row">
-          <label class="field" for="mode">
-            <span>Transmission mode</span>
-            <select id="mode" aria-label="Transmission decode mode">
-              <option value="voice">Voice decode</option>
-              <option value="numbers">Numbers station</option>
-              <option value="morse">Morse relay</option>
-              <option value="hex">Hex dump</option>
-              <option value="sstv">SSTV slowscan</option>
-              <option value="fax">Fax chart</option>
-              <option value="beacon">Beacon ident</option>
-            </select>
-          </label>
-          <label class="field" for="modulation">
-            <span>Modulation</span>
-            <select id="modulation" aria-label="Carrier modulation mode">
-              <option value="am">AM — amplitude</option>
-              <option value="fm">FM — frequency</option>
-              <option value="noise-burst">Noise burst</option>
-            </select>
-          </label>
+      <div class="panel deck">
+        <h2 data-icon="tape">Tape deck</h2>
+        <div class="actions">
+          <button id="tape-record" aria-pressed="false" data-icon="record"><span>Record</span></button>
+          <button id="tape-play" data-icon="play" disabled><span>Play</span></button>
         </div>
-
-        <label class="field" for="mix-seed">
-          <span>Mix station (interference)</span>
-          <input id="mix-seed" type="text" placeholder="Optional second station phrase" autocomplete="off" maxlength="256">
-        </label>
-
-        <label class="range-field" for="mix-amount">
-          <span>Mix amount <strong id="mix-value">0.00</strong></span>
-          <input id="mix-amount" type="range" min="0" max="1" step="0.01" value="0" aria-valuetext="0">
-        </label>
-
-        <section class="bookmark-panel" aria-label="Bookmark banks">
-          <div class="section-title">
-            <h3>Bookmarks</h3>
-            <span id="bookmark-count">0 / 12</span>
-          </div>
-          <div id="bookmark-bar" class="bookmark-bar" role="list"></div>
-          <div class="bookmark-actions">
-            <button id="bookmark-save" type="button" aria-label="Bookmark current station">★ Bookmark</button>
-            <button id="session-export" type="button" aria-label="Export full session as JSON">Session out</button>
-            <button id="session-import" type="button" aria-label="Import session from JSON file">Session in</button>
-            <input id="session-file" type="file" accept="application/json,.json" hidden aria-hidden="true">
-          </div>
-        </section>
-
-        <div class="preset-grid" aria-label="Station presets">
-          <button class="preset" type="button" data-seed="numbers station for houseplants" data-frequency="7.13" data-noise="0.32" data-packets="18" data-mode="voice" data-modulation="am">Garden</button>
-          <button class="preset" type="button" data-seed="midnight kettle on channel nine" data-frequency="11.41" data-noise="0.18" data-packets="24" data-mode="morse" data-modulation="fm">Midnight</button>
-          <button class="preset" type="button" data-seed="secret weather from the laundromat" data-frequency="4.72" data-noise="0.61" data-packets="30" data-mode="numbers" data-modulation="noise-burst">Weather</button>
-          <button class="preset" type="button" data-seed="lost pager under the pier" data-frequency="14.2" data-noise="0.44" data-packets="22" data-mode="hex" data-modulation="am">Cipher</button>
-          <button class="preset" type="button" data-seed="fog lantern on channel four" data-frequency="8.05" data-noise="0.29" data-packets="16" data-mode="fax" data-modulation="fm">Fax</button>
-          <button class="preset" type="button" data-seed="polar beacon hymn" data-frequency="14.08" data-noise="0.12" data-packets="10" data-mode="beacon" data-modulation="am">Beacon</button>
-        </div>
-
-        <div class="control-row" role="toolbar" aria-label="Console actions">
-          <button id="scan" type="button" aria-label="Scan random station" title="S">Scan</button>
-          <button id="auto-scan" type="button" aria-pressed="false" aria-label="Toggle auto-scan" title="A">Auto</button>
-          <button id="event-seed" type="button" aria-label="Load daily event seed">Event</button>
-          <button id="freeze" type="button" aria-pressed="false" aria-label="Freeze signal" title="F">Freeze</button>
-          <button id="sound" type="button" aria-pressed="false" aria-label="Toggle audio">Audio</button>
-          <button id="tape-record" type="button" aria-pressed="false" aria-label="Toggle tape recording">Tape</button>
-          <button id="capture" type="button" aria-label="Capture canvas PNG" title="C">Capture</button>
-          <button id="export-json" type="button" aria-label="Export transmission JSON">JSON</button>
-          <button id="share" type="button" aria-label="Copy shareable station URL">Share</button>
-          <button id="fullscreen" type="button" aria-label="Toggle fullscreen stage">Full</button>
-          <button id="gallery-save" type="button" aria-label="Save station to gallery">Save</button>
-          <button id="live-stream" type="button" aria-pressed="false" aria-label="Toggle live stream" title="L">Live</button>
-          <button id="gallery-export" type="button" aria-label="Export gallery JSON">Export</button>
-          <button id="export-wav" type="button" aria-label="Export carrier WAV" title="W">WAV</button>
-          <button id="help-open" type="button" aria-label="Show keyboard map" title="?">Keys</button>
-        </div>
-
-        <details class="fold" open>
-          <summary>Relay &amp; DNA</summary>
-          <section class="relay-panel" aria-label="Relay code">
-            <div class="section-title">
-              <h3>Relay Code</h3>
-              <button id="relay-copy" type="button">Copy</button>
-            </div>
-            <code id="relay-code" class="relay-code">tuning...</code>
-            <form id="relay-import" class="relay-import">
-              <input id="relay-paste" type="text" placeholder="Paste relay code to restore station" autocomplete="off">
-              <button type="submit">Import</button>
-            </form>
-          </section>
-          <section class="dna-panel" aria-label="Station DNA">
-            <div class="section-title">
-              <h3>Station DNA</h3>
-              <span id="dna-resonance">--</span>
-            </div>
-            <code id="dna-hash" class="dna-hash">tuning...</code>
-            <div id="dna-bars" class="dna-bars"></div>
-            <p id="dna-hybrid" class="dna-hybrid"></p>
-            <form id="dna-compare-form" class="dna-compare-form">
-              <input id="dna-compare-input" type="text" placeholder="Compare another DNA hash" autocomplete="off">
-              <button type="submit">Match</button>
-            </form>
-            <p id="dna-compare-result" class="dna-compare-result"></p>
-          </section>
-        </details>
-
-        <details class="fold">
-          <summary>Dream &amp; challenge</summary>
-          <section class="dream-panel" aria-label="Dream transmission">
-            <div class="section-title">
-              <h3>Dream Log</h3>
-              <span id="dream-mood">idle</span>
-            </div>
-            <p id="dream-text" class="dream-text">Tune a station to receive a dream transmission.</p>
-            <button id="dream-save" type="button">Save dream</button>
-            <ol id="dream-journal" class="dream-journal"></ol>
-          </section>
-          <section class="leaderboard-panel" aria-label="Challenge leaderboard">
-            <div class="section-title">
-              <h3>Leaderboard</h3>
-              <span id="leaderboard-count">0 solves</span>
-            </div>
-            <ol id="leaderboard-list" class="leaderboard-list"></ol>
-          </section>
-          <section class="challenge-panel" aria-label="Decode challenge">
-            <div class="section-title">
-              <h3>Challenge</h3>
-              <span id="challenge-status">listening</span>
-            </div>
-            <p id="challenge-hint" class="challenge-hint">Tune a station to reveal the hidden word.</p>
-            <form id="challenge-form" class="challenge-form">
-              <input id="challenge-guess" type="text" placeholder="Guess the hidden word" autocomplete="off">
-              <button type="submit">Check</button>
-            </form>
-          </section>
-        </details>
-
-        <details class="fold">
-          <summary>Logbook &amp; gallery</summary>
-          <section class="logbook-panel" aria-label="QSO logbook">
-            <div class="section-title">
-              <h3>Logbook</h3>
-              <span id="logbook-count">0 QSOs</span>
-            </div>
-            <ol id="logbook-list" class="logbook-list"></ol>
-          </section>
-          <section class="gallery-panel" aria-label="Station gallery">
-            <div class="section-title">
-              <h3>Gallery</h3>
-              <span id="gallery-count">0 saved</span>
-            </div>
-            <ul id="gallery-list" class="gallery-list"></ul>
-          </section>
-        </details>
-
-        <label class="range-field">
-          <span>Frequency <strong id="frequency-value">7.13</strong></span>
-          <input id="frequency" type="range" min="1" max="19.9" step="0.01" value="7.13">
-        </label>
-
-        <label class="range-field">
-          <span>Noise <strong id="noise-value">0.32</strong></span>
-          <input id="noise" type="range" min="0" max="1" step="0.01" value="0.32">
-        </label>
-
-        <label class="range-field">
-          <span>Packets <strong id="packets-value">18</strong></span>
-          <input id="packets" type="range" min="6" max="40" value="18">
-        </label>
-
-        <dl class="stats">
-          <div>
-            <dt>Callsign</dt>
-            <dd id="callsign">...</dd>
-          </div>
-          <div>
-            <dt>Stability</dt>
-            <dd id="stability">...</dd>
-          </div>
-          <div>
-            <dt>Carrier</dt>
-            <dd id="carrier">...</dd>
-          </div>
-        </dl>
-
-        <section class="telemetry" aria-label="Signal telemetry">
-          <div>
-            <span>Coherence</span>
-            <strong id="coherence">...</strong>
-          </div>
-          <div>
-            <span>Links</span>
-            <strong id="link-count">...</strong>
-          </div>
-          <div>
-            <span>Dominant</span>
-            <strong id="dominant-frequency">...</strong>
-          </div>
-          <div>
-            <span>Strongest</span>
-            <strong id="strongest-packet">...</strong>
-          </div>
-          <div>
-            <span>Grade</span>
-            <strong id="signal-grade">...</strong>
-          </div>
-          <div>
-            <span>Interference</span>
-            <strong id="interference-level">...</strong>
-          </div>
-        </section>
-
-        <section class="band-panel" aria-label="Band plan">
-          <div class="section-title">
-            <h3>Band Plan</h3>
-          </div>
-          <ul id="band-plan" class="band-plan"></ul>
-        </section>
-
-        <section class="packet-panel" aria-label="Strong packet list">
-          <div class="section-title">
-            <h3>Packet Stack</h3>
-            <span id="packet-count">0 bursts</span>
-          </div>
-          <ol id="packet-list" class="packet-list"></ol>
-        </section>
-
-        <section class="tape-panel" aria-label="Tape recorder">
-          <div class="section-title">
-            <h3>Tape Recorder</h3>
-            <span id="tape-count">0 frames</span>
-          </div>
-          <div class="tape-actions">
-            <button id="tape-play" type="button" disabled>Play tape</button>
-            <button id="tape-clear" type="button" disabled>Clear</button>
-          </div>
-        </section>
-
-        <section class="timeline-panel" aria-label="Signal timeline">
-          <div class="section-title">
-            <h3>Tape Timeline</h3>
-            <span id="timeline-mode">voice</span>
-          </div>
-          <div id="timeline" class="timeline"></div>
-        </section>
-
-        <section class="log-panel" aria-label="Scan log">
-          <div class="section-title">
-            <h3>Scan Log</h3>
-            <span id="scan-count">0</span>
-          </div>
-          <ul id="scan-log" class="scan-log"></ul>
-        </section>
-      </aside>
+        <input id="seek" type="range" min="0" max="1" value="0" disabled aria-label="Seek tape">
+        <span id="tape-count">0 frames</span>
+        <button id="tape-return" disabled>Return to live</button>
+        <button id="tape-clear" class="icon" data-icon="trash" disabled title="Erase tape" aria-label="Erase tape"></button>
+      </div>
+      <footer><span>Deterministic radio simulator</span><a href="https://github.com/Sebby1770/murmurarium">GitHub ↗</a></footer>
     </main>
 
+    <dialog id="mix" aria-labelledby="mix-title">
+      <h2 id="mix-title">Mix signal</h2>
+      <label>Interfering station<input type="text" id="mix-seed" maxlength="512" placeholder="Another station phrase"></label>
+      <label for="mix-amount"><span class="row">Mix amount<output id="mix-value"></output></span><input type="range" aria-label="Mix amount" id="mix-amount" min="0" max="1" step=".001"></label>
+      <p id="mix-description"></p>
+      <div class="actions"><button id="mix-clear">Clear mix</button><button data-close class="primary">Done</button></div>
+    </dialog>
+    <dialog id="hunt" aria-labelledby="hunt-title">
+      <h2 id="hunt-title">Night hunt</h2>
+      <p id="hunt-date"></p>
+      <p>Select a target, then match its frequency to confirm reception. All five signals change at midnight UTC.</p>
+      <div id="hunt-list" class="entries"></div>
+      <div class="actions"><button id="hunt-next" class="primary">Next target</button><button id="log-qso">Log current QSO</button></div>
+    </dialog>
+    <dialog id="library" aria-labelledby="library-title">
+      <h2 id="library-title">Library</h2>
+      <div class="actions"><button id="gallery-save">Save to gallery</button><button id="gallery-export">Export gallery</button></div>
+      <input type="search" id="search" placeholder="Search phrase, callsign or mode" aria-label="Search library">
+      <div id="banks"></div>
+    </dialog>
+    <dialog id="tools" aria-labelledby="tools-title">
+      <h2 id="tools-title">Station tools</h2>
+      <p id="station-info"></p>
+      <div class="actions"><button id="live-stream" aria-pressed="false">Fast refresh</button><button id="inspect">Inspect packets</button></div>
+      <details open><summary>Signal analysis</summary>
+        <dl id="stats"></dl>
+        <h3>Band plan</h3><div id="bands"></div>
+        <h3>Coherence history</h3><div id="timeline"></div>
+      </details>
+      <details><summary>Relay code &amp; station DNA</summary>
+        <code id="relay-code"></code>
+        <button id="relay-copy">Copy relay code</button>
+        <form id="relay-import"><input type="text" id="relay-paste" placeholder="Paste a relay code" aria-label="Relay code" required><button>Restore</button></form>
+        <h3>Station DNA</h3>
+        <p id="dna-hash"></p>
+        <div id="dna-bars"></div>
+        <form id="dna-compare"><input type="text" id="dna-input" placeholder="Compare another DNA hash" aria-label="Other DNA hash" required><button>Match</button></form>
+        <p id="dna-result"></p>
+      </details>
+      <details><summary>Dream journal</summary><p id="dream-text"></p><button id="dream-save">Save dream</button><div class="entries" id="dreams"></div></details>
+      <details id="challenge"><summary>Decode challenge</summary>
+        <p id="challenge-hint"></p>
+        <div id="packet-list" aria-label="Inspect a packet"></div><p id="packet-detail"></p>
+        <form id="challenge-form"><input type="text" id="guess" placeholder="Hidden word" aria-label="Hidden word" required><button>Check</button></form>
+        <p id="challenge-status" role="status"></p>
+        <h3>Leaderboard</h3><div id="leaderboard" class="entries"></div>
+      </details>
+      <details><summary>Recent stations</summary><div id="history" class="entries"></div></details>
+    </dialog>
+    <dialog id="export" aria-labelledby="export-title">
+      <h2 id="export-title">Export</h2>
+      <p>Save the current signal to your device.</p>
+      <div class="exports">
+        <button data-icon="wave" id="capture">Scope PNG</button>
+        <button data-icon="sound" id="export-wav">Audio WAV · 8s</button>
+        <button data-icon="terminal" id="export-json">Signal JSON</button>
+        <button data-icon="card" id="export-qsl">QSL card</button>
+      </div>
+      <h3>Session</h3>
+      <p>Includes your tuning, tape, library and daily progress. Import replaces the current session.</p>
+      <div class="actions"><button id="session-export">Save session</button><button id="session-import">Import session</button></div>
+      <input id="session-file" type="file" accept=".json,application/json" hidden>
+    </dialog>
+    <dialog id="qsl" aria-labelledby="qsl-title">
+      <h2 id="qsl-title">QSL confirmation</h2>
+      <canvas id="qsl-canvas" width="1200" height="675" aria-label="QSL confirmation card"></canvas>
+      <div class="actions"><button id="qsl-download" class="primary">Download PNG</button><button id="qsl-log">Log QSO</button></div>
+    </dialog>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">Keyboard shortcuts</h2>
+      <p>Drag the spectrum to tune. Select a radar contact to read its message. Enter any phrase to generate a repeatable station.</p>
+      <dl id="shortcuts"></dl>
+    </dialog>
+    <dialog id="clipboard" aria-labelledby="clipboard-title"><h2 id="clipboard-title">Copy manually</h2><input type="text" readonly aria-label="Text to copy"></dialog>
+    <div id="toast" role="status" hidden></div>
     <script type="module" src="./app.js"></script>
   </body>
 </html>

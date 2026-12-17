@@ -1,1772 +1,860 @@
 import {
-  HUNT_POOL,
-  buildTransmission,
-  compareDna,
-  dailyHunt,
-  decodeRelay,
-  encodeRelay,
-  eventSeed,
-  listPresets,
-  utcDateISO,
+  HUNT_POOL, buildTransmission, compareDna, dailyHunt, decodeRelay,
+  encodeRelay, listPresets, utcDateISO,
 } from "./engine.js";
+import {
+  BANKS, MAX_SESSION, appendFrame, huntMatch, nextFrameDelay, parseSession,
+  stationFrom, stationFromURL, stationMatches, validateBank,
+} from "./receiver.js";
+import { Scope } from "./scope.js";
+import { Monitor, encodeWav, renderClip } from "./audio.js";
+import { displayFrequency, icon } from "./instruments.js";
+import { drawQslCard } from "./card.js";
 
-const canvas = document.querySelector("#signal-canvas");
-const ctx = canvas.getContext("2d");
-const phosphorCanvas = document.querySelector("#phosphor-canvas");
-const phosphorCtx = phosphorCanvas.getContext("2d");
-const waterfallCanvas = document.querySelector("#waterfall-canvas");
-const waterfallCtx = waterfallCanvas.getContext("2d");
-const seedInput = document.querySelector("#seed");
-const frequencyInput = document.querySelector("#frequency");
-const noiseInput = document.querySelector("#noise");
-const packetsInput = document.querySelector("#packets");
-const frequencyValue = document.querySelector("#frequency-value");
-const noiseValue = document.querySelector("#noise-value");
-const packetsValue = document.querySelector("#packets-value");
-const decoded = document.querySelector("#decoded");
-const hoverText = document.querySelector("#hover-text");
-const callsignLabel = document.querySelector("#callsign");
-const stabilityLabel = document.querySelector("#stability");
-const carrierLabel = document.querySelector("#carrier");
-const paletteName = document.querySelector("#palette-name");
-const coherenceLabel = document.querySelector("#coherence");
-const linkCountLabel = document.querySelector("#link-count");
-const dominantFrequencyLabel = document.querySelector("#dominant-frequency");
-const strongestPacketLabel = document.querySelector("#strongest-packet");
-const packetCountLabel = document.querySelector("#packet-count");
-const packetList = document.querySelector("#packet-list");
-const scanLog = document.querySelector("#scan-log");
-const scanCount = document.querySelector("#scan-count");
-const scanButton = document.querySelector("#scan");
-const freezeButton = document.querySelector("#freeze");
-const soundButton = document.querySelector("#sound");
-const captureButton = document.querySelector("#capture");
-const exportButton = document.querySelector("#export-json");
-const shareButton = document.querySelector("#share");
-const modeInput = document.querySelector("#mode");
-const modulationInput = document.querySelector("#modulation");
-const timelinePanel = document.querySelector("#timeline");
-const timelineMode = document.querySelector("#timeline-mode");
-const presetButtons = document.querySelectorAll(".preset");
-const mixSeedInput = document.querySelector("#mix-seed");
-const mixAmountInput = document.querySelector("#mix-amount");
-const mixValue = document.querySelector("#mix-value");
-const vuFill = document.querySelector("#vu-fill");
-const vuMeter = document.querySelector(".vu-meter");
-const fullscreenButton = document.querySelector("#fullscreen");
-const gallerySaveButton = document.querySelector("#gallery-save");
-const galleryList = document.querySelector("#gallery-list");
-const galleryCount = document.querySelector("#gallery-count");
-const GALLERY_KEY = "murmurarium-gallery";
-const BOOKMARK_KEY = "murmurarium-bookmarks";
-const BOOKMARK_MAX = 12;
-const autoScanButton = document.querySelector("#auto-scan");
-const eventSeedButton = document.querySelector("#event-seed");
-const tapeRecordButton = document.querySelector("#tape-record");
-const tapePlayButton = document.querySelector("#tape-play");
-const tapeClearButton = document.querySelector("#tape-clear");
-const tapeCount = document.querySelector("#tape-count");
-const challengeHint = document.querySelector("#challenge-hint");
-const challengeStatus = document.querySelector("#challenge-status");
-const challengeForm = document.querySelector("#challenge-form");
-const challengeGuess = document.querySelector("#challenge-guess");
-const liveStreamButton = document.querySelector("#live-stream");
-const galleryExportButton = document.querySelector("#gallery-export");
-const signalGradeLabel = document.querySelector("#signal-grade");
-const interferenceLabel = document.querySelector("#interference-level");
-const bandPlanList = document.querySelector("#band-plan");
-const leaderboardList = document.querySelector("#leaderboard-list");
-const leaderboardCount = document.querySelector("#leaderboard-count");
-const LEADERBOARD_KEY = "murmurarium-leaderboard";
-const LOGBOOK_KEY = "murmurarium-logbook";
-const exportWavButton = document.querySelector("#export-wav");
-const dnaHash = document.querySelector("#dna-hash");
-const dnaBars = document.querySelector("#dna-bars");
-const dnaResonance = document.querySelector("#dna-resonance");
-const dnaHybrid = document.querySelector("#dna-hybrid");
-const dreamText = document.querySelector("#dream-text");
-const dreamMood = document.querySelector("#dream-mood");
-const dreamSaveButton = document.querySelector("#dream-save");
-const dreamJournal = document.querySelector("#dream-journal");
-const relayCode = document.querySelector("#relay-code");
-const relayCopyButton = document.querySelector("#relay-copy");
-const relayImportForm = document.querySelector("#relay-import");
-const relayPasteInput = document.querySelector("#relay-paste");
-const dnaCompareForm = document.querySelector("#dna-compare-form");
-const dnaCompareInput = document.querySelector("#dna-compare-input");
-const dnaCompareResult = document.querySelector("#dna-compare-result");
-const bookmarkBar = document.querySelector("#bookmark-bar");
-const bookmarkCount = document.querySelector("#bookmark-count");
-const bookmarkSaveButton = document.querySelector("#bookmark-save");
-const sessionExportButton = document.querySelector("#session-export");
-const sessionImportButton = document.querySelector("#session-import");
-const sessionFileInput = document.querySelector("#session-file");
-const toastEl = document.querySelector("#toast");
-const DREAM_JOURNAL_KEY = "murmurarium-dream-journal";
-const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const utcClock = document.querySelector("#utc-clock");
-const hudCall = document.querySelector("#hud-call");
-const hudBand = document.querySelector("#hud-band");
-const sMeterEl = document.querySelector("#s-meter");
-const rstCodeEl = document.querySelector("#rst-code");
-const snrValueEl = document.querySelector("#snr-value");
-const ionLayerEl = document.querySelector("#ion-layer");
-const huntHud = document.querySelector("#hunt-hud");
-const huntList = document.querySelector("#hunt-list");
-const huntProgress = document.querySelector("#hunt-progress");
-const huntDateEl = document.querySelector("#hunt-date");
-const huntNextButton = document.querySelector("#hunt-next");
-const logQsoButton = document.querySelector("#log-qso");
-const logbookList = document.querySelector("#logbook-list");
-const logbookCount = document.querySelector("#logbook-count");
-const qslOpenButton = document.querySelector("#qsl-open");
-const qslOverlay = document.querySelector("#qsl-overlay");
-const qslCanvas = document.querySelector("#qsl-canvas");
-const qslClose = document.querySelector("#qsl-close");
-const qslDownload = document.querySelector("#qsl-download");
-const helpOverlay = document.querySelector("#help-overlay");
-const helpOpen = document.querySelector("#help-open");
-const helpClose = document.querySelector("#help-close");
-const deskToggle = document.querySelector("#desk-toggle");
+const el = (id) => document.getElementById(id);
+const all = (selector) => document.querySelectorAll(selector);
+const click = (id, callback) => el(id).addEventListener("click", callback);
+const text = (id, value) => { el(id).textContent = value; };
+const pressed = (id, on) => el(id).setAttribute("aria-pressed", String(on));
+const percent = (x) => Math.round(x * 100) + "%";
+const node = (tag, value = "", className = "") => {
+  const item = document.createElement(tag);
+  item.textContent = value;
+  item.className = className;
+  return item;
+};
 
-const stations = [...HUNT_POOL];
+const motion = matchMedia("(prefers-reduced-motion: reduce)");
+const scope = new Scope(el("scope"));
+const fields = Object.keys(stationFrom());
+const input = (key) => el(key.replace("_", "-"));
+const presets = listPresets().slice(0, -1).map(({ name, ...values }) => ({ name, station: stationFrom(values) }));
+let station = stationFromURL(location);
+let state, monitor, refresh, autoTimer, toastTimer, urlTimer, audioTimer;
+let t = 0, last = performance.now(), frozen = motion.matches, fast = false;
+let hunt = dailyHunt();
+let huntFound = readHunt();
+let historyLog = [];
+let recording = false, playing = false, head = 0, tapeStart, playTimer, live;
+let tape = [];
 
-let state = null;
-let pointer = { x: -1, y: -1 };
-let lastFetch = 0;
-let start = performance.now();
-let audio = null;
-let isFrozen = false;
-let scanHistory = [];
-let autoScanTimer = null;
-let tapeFrames = [];
-let tapePlaying = false;
-let challengeSolved = false;
-let waterfallHistory = [];
-let liveStreamActive = false;
-let toastTimer = null;
-let animationFrameId = null;
-let reducedMotion = prefersReducedMotion.matches;
-let spectrumLayout = null;
-let huntState = dailyHunt();
-let lockedPacketId = null;
-
-function showToast(message, duration = 2400) {
-  if (!toastEl) return;
-  toastEl.hidden = false;
-  toastEl.textContent = message;
-  toastEl.classList.add("toast-visible");
-  if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toastEl.classList.remove("toast-visible");
-    toastEl.hidden = true;
-  }, duration);
+function toast(message, duration = 2600) {
+  const item = el("toast");
+  (document.querySelector("dialog[open]") ?? document.body).append(item);
+  item.textContent = message;
+  item.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { item.hidden = true; }, duration);
 }
 
-function currentStationSnapshot() {
-  return {
-    seed: seedInput.value,
-    frequency: frequencyInput.value,
-    noise: noiseInput.value,
-    packets: packetsInput.value,
-    mode: modeInput.value,
-    modulation: modulationInput?.value || "am",
-    mix_seed: mixSeedInput.value,
-    mix_amount: mixAmountInput.value,
+function closeModal() {
+  document.querySelector("dialog[open]")?.close();
+}
+
+function openModal(name) {
+  closeModal();
+  if (name === "library") renderLibrary();
+  if (name === "tools") {
+    renderTools(true);
+    renderEntries(el("history"), historyLog);
+    renderEntries(el("dreams"), banks.dreams);
+    renderEntries(el("leaderboard"), banks.leaderboard);
+  }
+  if (name === "qsl") drawQslCard(el("qsl-canvas"), state);
+  el(name).showModal();
+}
+
+for (const dialog of all("dialog")) {
+  const close = node("button", "", "icon");
+  close.dataset.close = "";
+  close.dataset.icon = "close";
+  close.setAttribute("aria-label", "Close");
+  dialog.prepend(close);
+  dialog.onclick = (event) => {
+    const box = dialog.getBoundingClientRect();
+    if (event.target === dialog && (event.clientX < box.left || event.clientX > box.right ||
+        event.clientY < box.top || event.clientY > box.bottom)) dialog.close();
   };
+  dialog.onclose = () => { if (dialog.contains(el("toast"))) el("toast").hidden = true; };
 }
+for (const button of all("[data-close]")) button.onclick = closeModal;
+for (const button of all("[data-open]")) button.onclick = () => openModal(button.dataset.open);
+for (const item of all("[data-icon]")) icon(item, item.dataset.icon);
 
-function applyStationSnapshot(entry) {
-  if (!entry) return;
-  if (entry.seed != null) seedInput.value = entry.seed;
-  if (entry.frequency != null) frequencyInput.value = String(entry.frequency);
-  if (entry.noise != null) noiseInput.value = String(entry.noise);
-  if (entry.packets != null) packetsInput.value = String(entry.packets);
-  if (entry.mode != null) modeInput.value = entry.mode;
-  if (entry.modulation != null && modulationInput) modulationInput.value = entry.modulation;
-  if (entry.mix_seed != null) mixSeedInput.value = entry.mix_seed;
-  if (entry.mix_amount != null) mixAmountInput.value = String(entry.mix_amount);
-}
-
-function resizeCanvas() {
-  const rect = canvas.getBoundingClientRect();
-  const ratio = Math.max(1, window.devicePixelRatio || 1);
-  const width = Math.round(rect.width * ratio);
-  const height = Math.round(rect.height * ratio);
-  canvas.width = width;
-  canvas.height = height;
-  phosphorCanvas.width = width;
-  phosphorCanvas.height = height;
-  waterfallCanvas.width = width;
-  waterfallCanvas.height = height;
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  phosphorCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  waterfallCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
-}
-
-function renderPhosphor(width, height) {
-  phosphorCtx.globalAlpha = 0.88;
-  phosphorCtx.drawImage(canvas, 0, 0, width, height);
-  phosphorCtx.globalAlpha = 0.14;
-  phosphorCtx.fillStyle = "#05070c";
-  phosphorCtx.fillRect(0, 0, width, height);
-  phosphorCtx.globalAlpha = 1;
-  ctx.globalAlpha = 0.42;
-  ctx.drawImage(phosphorCanvas, 0, 0, width, height);
-  ctx.globalAlpha = 1;
-}
-
-function syncUrlState() {
-  const params = new URLSearchParams({
-    seed: seedInput.value,
-    frequency: frequencyInput.value,
-    noise: noiseInput.value,
-    packets: packetsInput.value,
-    mode: modeInput.value,
-    modulation: modulationInput?.value || "am",
-    mix_seed: mixSeedInput.value,
-    mix_amount: mixAmountInput.value,
-  });
-  const query = new URLSearchParams({
-    seed: seedInput.value,
-    mode: modeInput.value,
-    modulation: modulationInput?.value || "am",
-  });
-  const nextPath = `${window.location.pathname}?${query.toString()}#${params.toString()}`;
-  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-  if (current !== nextPath) {
-    history.replaceState(null, "", nextPath);
-  }
-}
-
-function loadUrlState() {
-  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-  const queryParams = new URLSearchParams(window.location.search);
-  const params = new URLSearchParams([...queryParams.entries(), ...hashParams.entries()]);
-  if (params.get("seed")) seedInput.value = params.get("seed");
-  if (params.get("frequency")) frequencyInput.value = params.get("frequency");
-  if (params.get("noise")) noiseInput.value = params.get("noise");
-  if (params.get("packets")) packetsInput.value = params.get("packets");
-  if (params.get("mode")) modeInput.value = params.get("mode");
-  if (params.get("modulation") && modulationInput) modulationInput.value = params.get("modulation");
-  if (params.get("mix_seed")) mixSeedInput.value = params.get("mix_seed");
-  if (params.get("mix_amount")) mixAmountInput.value = params.get("mix_amount");
-}
-
-function loadState(force = false) {
-  const now = performance.now();
-  if (isFrozen && !force) return;
-  const gap = liveStreamActive ? 120 : 520;
-  if (!force && now - lastFetch < gap) return;
-  lastFetch = now;
-  updateControlLabels();
-  const t = (now - start) / 1000;
-  state = buildTransmission({
-    seed: seedInput.value,
-    frequency: Number(frequencyInput.value),
-    noise: Number(noiseInput.value),
-    packets: Number(packetsInput.value),
-    t,
-    mode: modeInput.value,
-    modulation: modulationInput?.value || "am",
-    mixSeed: mixSeedInput.value,
-    mixAmount: Number(mixAmountInput.value),
-  });
-  applyPalette();
-  updateLabels();
-  updatePacketList();
-  updateScanLog();
-  updateTimeline();
-  updateChallenge();
-  updateDna();
-  updateDream();
-  updateRelayCode();
-  updateBandPlan();
-  updateSignalTelemetry();
-  updateHud();
-  pushWaterfallRow();
-  updateAudio();
-  recordTapeFrame();
-  checkHuntMatch();
-  syncUrlState();
-}
-
-function applyPalette() {
-  if (!state?.signal?.palette) return;
-  const palette = state.signal.palette;
-  document.documentElement.style.setProperty("--trace", palette.trace);
-  document.documentElement.style.setProperty("--amber", palette.amber);
-  document.documentElement.style.setProperty("--hot", palette.hot);
-  document.documentElement.style.setProperty("--cool", palette.cool);
-  document.documentElement.style.setProperty("--bg", palette.background);
-  paletteName.textContent = palette.name;
-}
-
-function updateControlLabels() {
-  frequencyValue.textContent = Number(frequencyInput.value).toFixed(2);
-  noiseValue.textContent = Number(noiseInput.value).toFixed(2);
-  packetsValue.textContent = packetsInput.value;
-  mixValue.textContent = Number(mixAmountInput.value).toFixed(2);
-}
-
-function updateLabels() {
-  if (!state) return;
-  decoded.textContent = state.signal.decoded;
-  callsignLabel.textContent = state.signal.callsign;
-  stabilityLabel.textContent = `${Math.round(state.signal.stability * 100)}%`;
-  carrierLabel.textContent = `${state.signal.carrier.toFixed(2)} MHz`;
-  coherenceLabel.textContent = `${Math.round(state.analysis.coherence * 100)}%`;
-  linkCountLabel.textContent = String(state.analysis.linkCount);
-  dominantFrequencyLabel.textContent = `${Number(state.analysis.dominantFrequency).toFixed(2)} Hz`;
-  strongestPacketLabel.textContent = state.analysis.strongestPacket.label;
-  if (state.vu != null) {
-    const pct = Math.round(state.vu * 100);
-    vuFill.style.height = `${pct}%`;
-    if (vuMeter) vuMeter.setAttribute("aria-valuenow", String(pct));
-  }
-}
-
-function updateHud() {
-  if (!state) return;
-  if (hudCall) hudCall.textContent = state.signal.callsign;
-  if (hudBand) hudBand.textContent = state.band || "—";
-  if (sMeterEl) sMeterEl.textContent = state.sMeter || "S0";
-  if (rstCodeEl) rstCodeEl.textContent = `RST ${state.rst?.code ?? "—"}`;
-  if (snrValueEl) {
-    const snr = Number(state.snr ?? 0);
-    snrValueEl.textContent = `${snr >= 0 ? "+" : ""}${snr.toFixed(1)} dB`;
-  }
-  if (ionLayerEl) {
-    const ion = state.ionosphere;
-    ionLayerEl.textContent = ion ? `${ion.layer} · ${Math.round(ion.skipKm)} km` : "—";
-  }
-}
-
-function updateUtcClock() {
-  if (!utcClock) return;
-  const now = new Date();
-  utcClock.textContent = `${now.toISOString().slice(11, 19)}Z`;
-}
-
-function updateSignalTelemetry() {
-  if (!state?.analysis) return;
-  const grade = state.analysis.signalGrade || "—";
-  signalGradeLabel.textContent = grade;
-  signalGradeLabel.dataset.grade = grade;
-  const interference = state.analysis.interference ?? 0;
-  interferenceLabel.textContent = `${Math.round(interference * 100)}%`;
-}
-
-function updateBandPlan() {
-  if (!state?.analysis?.bandPlan) return;
-  bandPlanList.innerHTML = state.analysis.bandPlan
-    .map(
-      (band) => `
-        <li>
-          <span>${Number(band.hz).toFixed(0)} Hz</span>
-          <div class="band-bar"><span style="--amp:${band.amp}"></span></div>
-          <b>${Math.round(band.amp * 100)}%</b>
-        </li>
-      `
-    )
-    .join("");
-}
-
-function pushWaterfallRow() {
-  if (!state?.spectrum) return;
-  waterfallHistory.push(state.spectrum.map((bin) => bin.amp));
-  waterfallHistory = waterfallHistory.slice(-120);
-  renderWaterfall();
-}
-
-function renderWaterfall() {
-  const width = waterfallCanvas.clientWidth;
-  const height = waterfallCanvas.clientHeight;
-  if (!width || !height || !waterfallHistory.length) return;
-  waterfallCtx.clearRect(0, 0, width, height);
-  const rowHeight = Math.max(1, height / waterfallHistory.length);
-  const binCount = waterfallHistory[0].length;
-  const binWidth = width / binCount;
-  waterfallHistory.forEach((row, rowIndex) => {
-    row.forEach((amp, binIndex) => {
-      const hue = amp > 0.66 ? cssVar("--hot") : amp > 0.33 ? cssVar("--amber") : cssVar("--trace");
-      waterfallCtx.fillStyle = alpha(hue, 0.12 + amp * 0.72);
-      waterfallCtx.fillRect(binIndex * binWidth, rowIndex * rowHeight, Math.max(1, binWidth), Math.max(1, rowHeight));
-    });
-  });
-}
-
-function updateChallenge() {
-  if (!state?.challenge) return;
-  challengeHint.textContent = state.challenge.hint;
-  if (challengeSolved) challengeStatus.textContent = "solved";
-}
-
-function updateDna() {
-  if (!state?.dna) return;
-  dnaHash.textContent = state.dna.hash;
-  dnaResonance.textContent = `${Math.round(state.dna.resonance * 100)}% resonance`;
-  dnaBars.innerHTML = state.dna.bars.map((bar) => `<span style="--h:${bar}"></span>`).join("");
-  if (state.dna.hybrid?.secondaryHash) {
-    dnaHybrid.textContent = `Hybrid overlap ${state.dna.hybrid.overlap}/6 · score ${Math.round(state.dna.hybrid.score * 100)}%`;
-  } else {
-    dnaHybrid.textContent = "";
-  }
-}
-
-function updateDream() {
-  if (!state?.dream) return;
-  dreamMood.textContent = state.dream.mood;
-  dreamText.textContent = state.dream.text;
-}
-
-function loadDreamJournal() {
-  return readStore(DREAM_JOURNAL_KEY, "spectral-switchboard-dream-journal");
-}
-
-function renderDreamJournal() {
-  const entries = loadDreamJournal();
-  dreamJournal.innerHTML = entries
-    .map(
-      (entry) => `
-        <li>
-          <strong>${entry.callsign}</strong>
-          <span>${entry.mood} · ${entry.coherence}%</span>
-          <em>${entry.text}</em>
-        </li>
-      `
-    )
-    .join("");
-}
-
-function saveDreamEntry() {
-  if (!state?.dream) return;
-  const entries = loadDreamJournal();
-  const entry = {
-    callsign: state.signal.callsign,
-    mood: state.dream.mood,
-    text: state.dream.text,
-    coherence: Math.round((state.dream.coherence ?? state.analysis.coherence) * 100),
-    savedAt: Date.now(),
-  };
-  const duplicate = entries.some((item) => item.text === entry.text && item.callsign === entry.callsign);
-  if (!duplicate) {
-    entries.unshift(entry);
-    localStorage.setItem(DREAM_JOURNAL_KEY, JSON.stringify(entries.slice(0, 10)));
-    renderDreamJournal();
-    hoverText.textContent = "Dream saved to journal.";
-    showToast("Dream saved");
-  }
-}
-
-function updateRelayCode() {
-  const snap = currentStationSnapshot();
-  relayCode.textContent = encodeRelay({
-    seed: snap.seed,
-    frequency: snap.frequency,
-    noise: snap.noise,
-    packets: snap.packets,
-    mode: snap.mode,
-    modulation: snap.modulation,
-    mixSeed: snap.mix_seed,
-    mixAmount: snap.mix_amount,
-  });
-}
-
-function importRelayCode(code) {
-  try {
-    const station = decodeRelay(code);
-    applyStationSnapshot(station);
-    start = performance.now();
-    loadState(true);
-    hoverText.textContent = "Station restored from relay code.";
-    showToast("Relay station restored");
-  } catch {
-    hoverText.textContent = "Invalid relay code.";
-    showToast("Invalid relay code");
-  }
-}
-
-function compareDnaHashes(rightHash) {
-  if (!state?.dna?.hash || !rightHash.trim()) return;
-  const payload = compareDna(state.dna.hash, rightHash.trim());
-  dnaCompareResult.textContent = `Match ${Math.round(payload.score * 100)}% · ${payload.overlap} chars overlap`;
-}
-
-function huntStorageKey() {
-  return `murmurarium-hunt-${huntState.date}`;
-}
-
-function loadHuntFound() {
-  try {
-    return JSON.parse(localStorage.getItem(huntStorageKey()) || "[]");
-  } catch {
-    return [];
-  }
-}
-
-function saveHuntFound(ids) {
-  localStorage.setItem(huntStorageKey(), JSON.stringify(ids));
-}
-
-function renderHunt() {
-  const found = new Set(loadHuntFound());
-  huntDateEl.textContent = `UTC ${huntState.date}`;
-  huntProgress.textContent = `${found.size} / ${huntState.targets.length}`;
-  if (huntHud) huntHud.textContent = `hunt ${found.size}/${huntState.targets.length}`;
-  huntList.innerHTML = huntState.targets
-    .map((target) => {
-      const done = found.has(target.id);
-      return `
-        <li class="${done ? "found" : ""}">
-          <button type="button" data-hunt="${target.id}">
-            <strong>${target.id}${done ? " · confirmed" : ""}</strong>
-            <span>${target.hint}</span>
-            <em>${target.mode} · ${Number(target.frequency).toFixed(2)} MHz</em>
-          </button>
-        </li>
-      `;
-    })
-    .join("");
-  huntList.querySelectorAll("button[data-hunt]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const target = huntState.targets.find((item) => item.id === button.dataset.hunt);
-      if (!target) return;
-      applyStationSnapshot({
-        seed: target.seed,
-        frequency: target.frequency,
-        noise: 0.22,
-        packets: 18,
-        mode: target.mode,
-        modulation: target.modulation,
-        mix_seed: "",
-        mix_amount: 0,
-      });
-      start = performance.now();
-      loadState(true);
-      showToast(`Hunting ${target.id}`);
-    });
-  });
-}
-
-function checkHuntMatch() {
-  if (!state) return;
-  const found = loadHuntFound();
-  const match = huntState.targets.find((target) => target.seed === state.seed);
-  if (match && !found.includes(match.id)) {
-    found.push(match.id);
-    saveHuntFound(found);
+function updateClock() {
+  const date = new Date();
+  text("utc-clock", date.toISOString().slice(11, 19) + " UTC");
+  if (hunt.date !== utcDateISO(date)) {
+    hunt = dailyHunt();
+    huntFound = readHunt();
     renderHunt();
-    showToast(`QSL ${match.id} confirmed`);
-  } else if (huntHud) {
-    huntHud.textContent = `hunt ${found.length}/${huntState.targets.length}`;
   }
 }
 
-function tuneNextHunt() {
-  const found = new Set(loadHuntFound());
-  const next = huntState.targets.find((target) => !found.has(target.id)) || huntState.targets[0];
-  if (!next) return;
-  applyStationSnapshot({
-    seed: next.seed,
-    frequency: next.frequency,
-    noise: 0.22,
-    packets: 18,
-    mode: next.mode,
-    modulation: next.modulation,
-    mix_seed: "",
-    mix_amount: 0,
-  });
-  start = performance.now();
-  loadState(true);
-  showToast(`Hunt ${next.id}`);
+function currentUrl() {
+  const params = new URLSearchParams(station);
+  return location.origin + location.pathname + "#" + params;
 }
 
-function loadLogbook() {
-  return readStore(LOGBOOK_KEY);
-}
-
-function renderLogbook() {
-  const entries = loadLogbook();
-  logbookCount.textContent = `${entries.length} QSOs`;
-  logbookList.innerHTML = entries
-    .map(
-      (entry) => `
-        <li>
-          <strong>${entry.callsign}</strong>
-          <span>${entry.rst} · ${entry.frequency} MHz · ${entry.mode}</span>
-          <em>${entry.utc}</em>
-        </li>
-      `
-    )
-    .join("");
-}
-
-function logQso() {
-  if (!state?.qsl) return;
-  const entries = loadLogbook();
-  const entry = {
-    callsign: state.qsl.callsign,
-    rst: state.qsl.rst,
-    frequency: state.qsl.frequency,
-    mode: state.qsl.mode,
-    seed: state.qsl.seed,
-    utc: new Date().toISOString(),
-    dna: state.qsl.dna,
-  };
-  entries.unshift(entry);
-  localStorage.setItem(LOGBOOK_KEY, JSON.stringify(entries.slice(0, 40)));
-  renderLogbook();
-  showToast(`Logged ${entry.callsign}`);
-}
-
-function openQsl() {
-  if (!state?.qsl) return;
-  drawQslCard();
-  qslOverlay.hidden = false;
-}
-
-function closeQsl() {
-  qslOverlay.hidden = true;
-}
-
-function drawQslCard() {
-  const card = qslCanvas;
-  const qctx = card.getContext("2d");
-  const w = card.width;
-  const h = card.height;
-  const palette = state.signal.palette;
-  qctx.fillStyle = palette.background;
-  qctx.fillRect(0, 0, w, h);
-  qctx.strokeStyle = palette.trace;
-  qctx.globalAlpha = 0.18;
-  for (let x = 0; x < w; x += 28) {
-    qctx.beginPath();
-    qctx.moveTo(x, 0);
-    qctx.lineTo(x, h);
-    qctx.stroke();
+function setView(view) {
+  scope.view = view;
+  scope.canvas.setAttribute("aria-label", {
+    spectrum: "Signal waveform and waterfall. Click or drag across the frequency scale to tune.",
+    radar: "Packet radar. Select a contact or use Inspect packets in Station tools.",
+    phase: "XY phase trace and station constellation.",
+    image: "Simulated fax or slow-scan TV image.",
+  }[view]);
+  for (const button of all("[data-view]")) {
+    button.setAttribute("aria-pressed", String(view === button.dataset.view));
   }
-  qctx.globalAlpha = 1;
-  qctx.strokeStyle = palette.amber;
-  qctx.lineWidth = 4;
-  qctx.strokeRect(28, 28, w - 56, h - 56);
-  qctx.fillStyle = palette.trace;
-  qctx.font = "700 22px Share Tech Mono, ui-monospace, monospace";
-  qctx.fillText("MURMURARIUM  ·  QSL", 56, 80);
-  qctx.fillStyle = palette.amber;
-  qctx.font = "700 64px Share Tech Mono, ui-monospace, monospace";
-  qctx.fillText(state.qsl.callsign, 56, 160);
-  qctx.fillStyle = "#f8f3d6";
-  qctx.font = "28px Share Tech Mono, ui-monospace, monospace";
-  qctx.fillText(`RST ${state.qsl.rst}   ${state.qsl.frequency} MHz   ${state.qsl.mode.toUpperCase()}`, 56, 220);
-  qctx.font = "22px Share Tech Mono, ui-monospace, monospace";
-  qctx.fillText(`Band ${state.qsl.band}   Locator ${state.qsl.locator}   SNR ${state.qsl.snr} dB`, 56, 268);
-  qctx.fillStyle = palette.cool;
-  qctx.fillText(`DNA ${state.qsl.dna}`, 56, 316);
-  qctx.fillStyle = "#aeb8b1";
-  qctx.font = "20px IBM Plex Sans, sans-serif";
-  qctx.fillText(`Confirming reception of “${state.qsl.seed}”`, 56, 370);
-  qctx.fillText(new Date().toISOString().replace(".000", ""), 56, 404);
-  qctx.beginPath();
-  state.waveform.forEach((sample, index) => {
-    const x = 56 + (index / (state.waveform.length - 1)) * (w - 112);
-    const y = 520 + sample * 70;
-    if (index === 0) qctx.moveTo(x, y);
-    else qctx.lineTo(x, y);
-  });
-  qctx.strokeStyle = palette.trace;
-  qctx.lineWidth = 2;
-  qctx.stroke();
-  qctx.fillStyle = palette.hot;
-  qctx.font = "18px Share Tech Mono, ui-monospace, monospace";
-  qctx.fillText("73  ·  spectral switchboard 1.0", 56, h - 56);
+  scope.draw();
+  showDecode();
 }
 
-function downloadQsl() {
-  const link = document.createElement("a");
-  link.download = `qsl-${state?.signal?.callsign || "station"}-${Date.now()}.png`;
-  link.href = qslCanvas.toDataURL("image/png");
-  link.click();
-  showToast("QSL card downloaded");
+function showDecode() {
+  const packet = state.packets.find((item) => item.id === scope.lock);
+  const inspect = packet && scope.view === "radar";
+  text("decoded", inspect ? describePacket(packet) : state.signal.decoded.replace(/^Decoded: /, ""));
+  document.querySelector(".decode h2").lastChild.textContent = inspect ? "Packet " + packet.label : "Decoded transmission";
 }
 
-function recordTapeFrame() {
-  if (!tapeRecordButton || tapeRecordButton.getAttribute("aria-pressed") !== "true" || !state) return;
-  tapeFrames.push({
-    coherence: state.analysis.coherence,
-    callsign: state.signal.callsign,
-    t: performance.now(),
-  });
-  tapeFrames = tapeFrames.slice(-40);
-  tapeCount.textContent = `${tapeFrames.length} frames`;
-  tapePlayButton.disabled = tapeFrames.length < 2;
-  tapeClearButton.disabled = tapeFrames.length === 0;
+function updateStatus() {
+  const status = live ? (playing ? "Replay" : "Tape") : frozen ? "Frozen" : "Live";
+  text("status", status);
+  el("status").parentElement.dataset.status = status;
+  pressed("freeze", live ? !playing : frozen);
+  el("freeze").querySelector("span").textContent = live ? (playing ? "Pause" : "Play") : frozen ? "Resume" : "Freeze";
+  icon(el("freeze"), (live ? !playing : frozen) ? "play" : "pause");
+  pressed("live-stream", fast);
 }
 
-function updatePacketList() {
-  if (!state) return;
-  const packets = [...state.packets].sort((left, right) => right.strength - left.strength).slice(0, 6);
-  packetCountLabel.textContent = `${state.packets.length} bursts`;
-  packetList.innerHTML = packets
-    .map((packet) => {
-      const strength = Math.round(packet.strength * 100);
-      return `
-        <li>
-          <span class="packet-rank">${packet.glyph}</span>
-          <span>
-            <strong>${packet.label}</strong>
-            <em>${packet.band} / tone ${packet.tone}</em>
-          </span>
-          <b>${strength}%</b>
-        </li>
-      `;
-    })
-    .join("");
+function showRange(range) {
+  const fraction = (range.valueAsNumber - Number(range.min)) / (Number(range.max) - Number(range.min) || 1);
+  range.style.setProperty("--position", percent(fraction));
 }
 
-function updateTimeline() {
-  if (!state?.timeline) return;
-  timelineMode.textContent = state.mode || "voice";
-  timelinePanel.innerHTML = state.timeline
-    .map(
-      (point) => `
-        <div class="timeline-point" style="--coherence:${point.coherence}">
-          <span>${point.t}s</span>
-          <b>${Math.round(point.coherence * 100)}%</b>
-        </div>
-      `
-    )
-    .join("");
-}
-
-function updateScanLog() {
-  if (!state) return;
-  const entry = {
-    callsign: state.signal.callsign,
-    seed: state.seed,
-    coherence: Math.round(state.analysis.coherence * 100),
-  };
-  const last = scanHistory[0];
-  if (!last || last.callsign !== entry.callsign || last.seed !== entry.seed) {
-    scanHistory = [entry, ...scanHistory].slice(0, 5);
+function showControls() {
+  for (const key of fields) {
+    const field = input(key);
+    if (document.activeElement !== field || field.type !== "text") field.value = station[key];
   }
-  scanCount.textContent = String(scanHistory.length);
-  scanLog.innerHTML = scanHistory
-    .map(
-      (item) => `
-        <li>
-          <strong>${item.callsign}</strong>
-          <span>${item.coherence}% / ${item.seed}</span>
-        </li>
-      `
-    )
-    .join("");
+  for (const range of all("input[type=range]")) showRange(range);
+  el("direct").value = station.frequency.toFixed(3);
+  displayFrequency(station.frequency);
+  document.querySelector(".postcard-link").href = "./postcard.html#" + new URLSearchParams(station);
+  text("noise-value", percent(station.noise));
+  text("packets-value", station.packets);
+  text("mix-value", percent(station.mix_amount));
+  pressed("mix-open", !!state.mix);
+  text("mix-description", state.mix ? "Blending with " + state.mix.seed : "Enter a second phrase and raise the amount to blend two stations.");
+  text("callsign", state.signal.callsign);
+  text("band", state.band + " band");
+  el("frequency").setAttribute("aria-valuetext", station.frequency + " MHz");
+  for (const { station: preset, button } of presets) {
+    button.setAttribute("aria-pressed", String(stationMatches(station, preset)));
+  }
+  pressed("bookmark-save", banks.bookmarks.some((item) => stationMatches(station, item)));
+  document.querySelector('[data-view="image"]').hidden = !["sstv", "fax"].includes(state.mode);
 }
 
-function draw() {
-  resizeCanvas();
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
-  ctx.clearRect(0, 0, width, height);
-  drawConsole(width, height);
-  if (state) {
-    drawWaveform(width, height);
-    drawSpectrum(width, height);
-    drawRadar(width, height);
-    if (state.mode === "sstv") drawSstv(width, height);
-    if (state.mode === "fax") drawFax(width, height);
-    drawConstellation(width, height);
-    drawLissajous(width, height);
-    if (!reducedMotion) renderPhosphor(width, height);
-  }
-  if (reducedMotion) {
-    animationFrameId = null;
-    return;
-  }
-  animationFrameId = requestAnimationFrame(draw);
-}
-
-function ensureAnimationLoop() {
-  if (reducedMotion) {
-    draw();
-    return;
-  }
-  if (animationFrameId == null) animationFrameId = requestAnimationFrame(draw);
-}
-
-function onReducedMotionChange() {
-  reducedMotion = prefersReducedMotion.matches;
-  document.documentElement.classList.toggle("reduced-motion", reducedMotion);
-  if (reducedMotion) {
-    if (animationFrameId != null) {
-      cancelAnimationFrame(animationFrameId);
-      animationFrameId = null;
+function render(reset = false, animate = false) {
+  state = buildTransmission({ ...station, t });
+  scope.update(station, state, t, reset, animate);
+  if (reset) {
+    showControls();
+    updateStatus();
+    if (monitor) {
+      clearTimeout(audioTimer);
+      audioTimer = setTimeout(() => monitor?.tune(state), 45);
     }
-    if (!isFrozen) {
-      isFrozen = true;
-      freezeButton.setAttribute("aria-pressed", "true");
-      freezeButton.textContent = "Resume";
-    }
-    if (liveStreamActive) toggleLiveStream();
-    if (autoScanTimer) toggleAutoScan();
-    draw();
-    showToast("Reduced motion: heavy animation paused");
-  } else {
-    isFrozen = false;
-    freezeButton.setAttribute("aria-pressed", "false");
-    freezeButton.textContent = "Freeze";
-    ensureAnimationLoop();
-  }
-}
-
-function drawLissajous(width, height) {
-  if (!state?.lissajous?.length) return;
-  const size = Math.min(width, height) * 0.18;
-  const cx = width * 0.18;
-  const cy = height * 0.42;
-  ctx.fillStyle = "rgba(5, 7, 12, 0.62)";
-  ctx.fillRect(cx - size / 2 - 8, cy - size / 2 - 8, size + 16, size + 16);
-  ctx.strokeStyle = alpha(cssVar("--cool"), 0.35);
-  ctx.strokeRect(cx - size / 2 - 8, cy - size / 2 - 8, size + 16, size + 16);
-  ctx.beginPath();
-  const drift = Math.sin(performance.now() / 1400) * 0.04;
-  state.lissajous.forEach((point, index) => {
-    const x = cx + (point.x - 0.5 + drift) * size;
-    const y = cy + (point.y - 0.5 - drift) * size;
-    if (index === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  });
-  ctx.strokeStyle = alpha(cssVar("--trace"), 0.82);
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-  ctx.fillStyle = cssVar("--amber");
-  ctx.font = "700 11px Share Tech Mono, ui-monospace, monospace";
-  ctx.fillText("XY", cx - size / 2, cy - size / 2 - 10);
-}
-
-function drawConstellation(width, height) {
-  if (!state?.constellation) return;
-  const left = width * 0.04;
-  const top = height * 0.72;
-  const mapWidth = width * 0.28;
-  const mapHeight = height * 0.2;
-  ctx.fillStyle = "rgba(5, 7, 12, 0.55)";
-  ctx.fillRect(left, top, mapWidth, mapHeight);
-  ctx.strokeStyle = alpha(cssVar("--cool"), 0.35);
-  ctx.strokeRect(left, top, mapWidth, mapHeight);
-  const byId = new Map(state.constellation.stars.map((star) => [star.id, star]));
-  for (const edge of state.constellation.edges) {
-    const from = byId.get(edge.from);
-    const to = byId.get(edge.to);
-    if (!from || !to) continue;
-    ctx.strokeStyle = alpha(cssVar("--trace"), 0.08 + edge.gain * 0.35);
-    ctx.beginPath();
-    ctx.moveTo(left + from.x * mapWidth, top + from.y * mapHeight);
-    ctx.lineTo(left + to.x * mapWidth, top + to.y * mapHeight);
-    ctx.stroke();
-  }
-  for (const star of state.constellation.stars) {
-    ctx.fillStyle = alpha(cssVar("--amber"), 0.35 + star.strength * 0.5);
-    ctx.beginPath();
-    ctx.arc(left + star.x * mapWidth, top + star.y * mapHeight, 2 + star.strength * 3, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
-function drawSstv(width, height) {
-  const left = width * 0.08;
-  const top = height * 0.62;
-  const frameWidth = width * 0.34;
-  const frameHeight = height * 0.22;
-  const lines = 18;
-  ctx.fillStyle = "rgba(5, 7, 12, 0.72)";
-  ctx.fillRect(left, top, frameWidth, frameHeight);
-  ctx.strokeStyle = alpha(cssVar("--amber"), 0.5);
-  ctx.strokeRect(left, top, frameWidth, frameHeight);
-  for (let line = 0; line < lines; line += 1) {
-    const y = top + (line / lines) * frameHeight;
-    const drift = Math.sin(performance.now() / 900 + line * 0.4) * 0.5;
-    ctx.fillStyle = line % 2 === 0 ? alpha(cssVar("--trace"), 0.35) : alpha(cssVar("--hot"), 0.22);
-    ctx.fillRect(left + 4, y + drift, frameWidth - 8, Math.max(1.5, frameHeight / lines - 1));
-  }
-}
-
-function drawFax(width, height) {
-  const left = width * 0.62;
-  const top = height * 0.68;
-  const frameWidth = width * 0.3;
-  const frameHeight = height * 0.18;
-  ctx.fillStyle = "rgba(5, 7, 12, 0.7)";
-  ctx.fillRect(left, top, frameWidth, frameHeight);
-  ctx.strokeStyle = alpha(cssVar("--cool"), 0.5);
-  ctx.strokeRect(left, top, frameWidth, frameHeight);
-  const roll = (performance.now() / 40) % frameHeight;
-  for (let y = 0; y < frameHeight; y += 3) {
-    const amp = 0.2 + 0.6 * Math.abs(Math.sin((y + roll) * 0.08));
-    ctx.fillStyle = alpha(cssVar("--trace"), amp * 0.45);
-    ctx.fillRect(left + 3, top + y, frameWidth - 6, 2);
-  }
-  ctx.fillStyle = cssVar("--amber");
-  ctx.font = "700 11px Share Tech Mono, ui-monospace, monospace";
-  ctx.fillText("FAX", left + 8, top + 16);
-}
-
-function drawConsole(width, height) {
-  const gradient = ctx.createLinearGradient(0, 0, width, height);
-  gradient.addColorStop(0, cssVar("--bg"));
-  gradient.addColorStop(0.55, "#101711");
-  gradient.addColorStop(1, "#090610");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, width, height);
-  ctx.strokeStyle = "rgba(248, 243, 214, 0.06)";
-  ctx.lineWidth = 1;
-  for (let x = 0; x < width; x += 32) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, height);
-    ctx.stroke();
-  }
-  for (let y = 0; y < height; y += 32) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(width, y);
-    ctx.stroke();
-  }
-}
-
-function drawWaveform(width, height) {
-  const top = height * 0.12;
-  const bandHeight = Math.max(130, height * 0.26);
-  const baseline = top + bandHeight / 2;
-  ctx.fillStyle = "rgba(5, 7, 12, 0.58)";
-  ctx.fillRect(28, top, width - 56, bandHeight);
-  ctx.strokeStyle = alpha(cssVar("--trace"), 0.22);
-  ctx.strokeRect(28, top, width - 56, bandHeight);
-  ctx.beginPath();
-  state.waveform.forEach((sample, index) => {
-    const x = 42 + (index / (state.waveform.length - 1)) * (width - 84);
-    const y = baseline + sample * bandHeight * 0.38;
-    if (index === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  });
-  ctx.lineWidth = 2.2;
-  ctx.shadowBlur = 18;
-  ctx.shadowColor = alpha(cssVar("--trace"), 0.55);
-  ctx.strokeStyle = cssVar("--trace");
-  ctx.stroke();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = cssVar("--amber");
-  ctx.font = "700 12px Share Tech Mono, ui-monospace, monospace";
-  ctx.fillText(`TRACE ${state.signal.callsign}`, 44, top + 23);
-}
-
-function drawSpectrum(width, height) {
-  const left = 32;
-  const bottom = height * 0.57;
-  const graphWidth = Math.max(220, width * 0.38);
-  const graphHeight = Math.max(90, height * 0.18);
-  const barWidth = graphWidth / state.spectrum.length;
-  spectrumLayout = { left, top: bottom - graphHeight, width: graphWidth, height: graphHeight };
-  ctx.fillStyle = alpha(cssVar("--amber"), 0.08);
-  ctx.fillRect(left, bottom - graphHeight, graphWidth, graphHeight);
-  state.spectrum.forEach((bin, index) => {
-    const h = bin.amp * graphHeight;
-    const hueColor = index % 3 === 0 ? cssVar("--hot") : index % 3 === 1 ? cssVar("--amber") : cssVar("--cool");
-    ctx.fillStyle = hueColor;
-    ctx.globalAlpha = 0.35 + bin.amp * 0.52;
-    ctx.fillRect(left + index * barWidth, bottom - h, Math.max(2, barWidth - 2), h);
-  });
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = "rgba(248, 243, 214, 0.18)";
-  ctx.strokeRect(left, bottom - graphHeight, graphWidth, graphHeight);
-  ctx.fillStyle = cssVar("--muted") || "#aeb8b1";
-  ctx.font = "700 11px Share Tech Mono, ui-monospace, monospace";
-  ctx.fillText("CLICK TO TUNE", left + 8, bottom - graphHeight - 8);
-}
-
-function drawRadar(width, height) {
-  const radius = Math.min(width, height) * 0.29;
-  const cx = width * 0.64;
-  const cy = height * 0.48;
-  const hovered = findHovered(width, height, cx, cy, radius);
-  ctx.strokeStyle = alpha(cssVar("--trace"), 0.18);
-  ctx.lineWidth = 1;
-  for (let ring = 1; ring <= 4; ring += 1) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, (radius * ring) / 4, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  const sweep = (performance.now() / 1600) % (Math.PI * 2);
-  ctx.strokeStyle = alpha(cssVar("--amber"), 0.72);
-  ctx.beginPath();
-  ctx.moveTo(cx, cy);
-  ctx.lineTo(cx + Math.cos(sweep) * radius, cy + Math.sin(sweep) * radius);
-  ctx.stroke();
-  drawLinks(cx, cy, radius);
-  for (const packet of state.packets) {
-    const x = cx + (packet.x - 0.5) * radius * 2;
-    const y = cy + (packet.y - 0.5) * radius * 2;
-    const isHovered = (hovered && hovered.id === packet.id) || lockedPacketId === packet.id;
-    const size = 6 + packet.strength * 13;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate((performance.now() / 900) * packet.drift);
-    ctx.shadowBlur = isHovered ? 26 : 14;
-    ctx.shadowColor = alpha(cssVar("--trace"), 0.6);
-    ctx.fillStyle = isHovered ? cssVar("--amber") : cssVar("--trace");
-    ctx.strokeStyle = "rgba(5, 7, 12, 0.75)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.rect(-size / 2, -size / 2, size, size);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-    ctx.fillStyle = isHovered ? "#f8f3d6" : "rgba(248, 243, 214, 0.72)";
-    ctx.font = "700 11px Share Tech Mono, ui-monospace, monospace";
-    ctx.fillText(packet.glyph, x + size * 0.68, y + 4);
-  }
-  const inspect = hovered || state.packets.find((packet) => packet.id === lockedPacketId);
-  if (inspect) {
-    hoverText.textContent = `${inspect.label}: ${inspect.phrase}. Band: ${inspect.band}. Tone ${inspect.tone}.`;
-  } else {
-    hoverText.textContent = isFrozen
-      ? "Signal frozen. Resume scanning to animate new drift."
-      : "Move over a packet to inspect the burst. Click the spectrum to tune.";
-  }
-}
-
-function drawLinks(cx, cy, radius) {
-  const byId = new Map(state.packets.map((packet) => [packet.id, packet]));
-  for (const link of state.links) {
-    const from = byId.get(link.from);
-    const to = byId.get(link.to);
-    if (!from || !to) continue;
-    ctx.strokeStyle = alpha(cssVar("--cool"), 0.07 + link.gain * 0.28);
-    ctx.lineWidth = 1 + link.gain * 1.4;
-    ctx.beginPath();
-    ctx.moveTo(cx + (from.x - 0.5) * radius * 2, cy + (from.y - 0.5) * radius * 2);
-    ctx.lineTo(cx + (to.x - 0.5) * radius * 2, cy + (to.y - 0.5) * radius * 2);
-    ctx.stroke();
-  }
-}
-
-function findHovered(width, height, cx, cy, radius) {
-  if (!state || pointer.x < 0) return null;
-  let winner = null;
-  let winnerDistance = Infinity;
-  for (const packet of state.packets) {
-    const x = cx + (packet.x - 0.5) * radius * 2;
-    const y = cy + (packet.y - 0.5) * radius * 2;
-    const distance = Math.hypot(pointer.x - x, pointer.y - y);
-    if (distance < 18 && distance < winnerDistance) {
-      winner = packet;
-      winnerDistance = distance;
+    clearTimeout(urlTimer);
+    urlTimer = setTimeout(() => history.replaceState(null, "", currentUrl()), 180);
+    if (!live) {
+      checkHunt();
+      const entry = { ...station, callsign: state.signal.callsign, typing: document.activeElement === el("seed") };
+      if (historyLog[0]?.seed === entry.seed || (document.activeElement === el("seed") && historyLog[0]?.typing)) historyLog[0] = entry;
+      else historyLog = [entry, ...historyLog].slice(0, 12);
     }
   }
-  return winner;
+  showDecode();
+  text("s-meter", state.sMeter);
+  text("snr", state.snr.toFixed(1) + " dB");
+  el("vu-fill").style.width = percent(state.vu);
+  el("vu-meter").setAttribute("aria-valuenow", String(Math.round(100 * state.vu)));
+  if (el("tools").open) renderTools(reset);
+  if (recording) recordFrame();
 }
 
-function inLayout(layout, x, y) {
-  if (!layout) return false;
-  return x >= layout.left && x <= layout.left + layout.width && y >= layout.top && y <= layout.top + layout.height;
+function schedule() {
+  clearTimeout(refresh);
+  if (frozen || live || document.hidden) return;
+  last = performance.now();
+  refresh = setTimeout(() => {
+    t += (performance.now() - last) / 1000;
+    render(false, !motion.matches && !fast);
+    schedule();
+  }, fast ? 120 : 400);
 }
 
-function loadEventSeed() {
-  const event = listPresets().find((preset) => preset.name === "Event") || {
-    seed: eventSeed(),
-    frequency: 9.8,
-    noise: 0.27,
-    packets: 20,
-    mode: "sstv",
-    modulation: "am",
-  };
-  applyStationSnapshot(event);
-  challengeSolved = false;
-  challengeStatus.textContent = "listening";
-  start = performance.now();
-  loadState(true);
-  showToast("Daily event station");
-}
-
-function toggleAutoScan() {
-  const enabled = autoScanButton.getAttribute("aria-pressed") !== "true";
-  autoScanButton.setAttribute("aria-pressed", String(enabled));
-  if (autoScanTimer) {
-    clearInterval(autoScanTimer);
-    autoScanTimer = null;
+function tune(values, restart = true) {
+  const next = stationFrom(values);
+  if (live) finishTape(false);
+  if (restart) t = 0;
+  const changeMode = next.mode !== station.mode;
+  if (changeMode || next.seed !== station.seed || next.packets !== station.packets ||
+      next.mix_seed !== station.mix_seed || next.mix_amount !== station.mix_amount || next.modulation !== station.modulation) {
+    scope.lock = null;
+    text("challenge-status", "");
+    text("dna-result", "");
+    el("guess").value = "";
   }
-  if (enabled) {
-    autoScanTimer = setInterval(scan, 4200);
-    scan();
+  station = next;
+  if (changeMode) {
+    if (["fax", "sstv"].includes(station.mode)) setView("image");
+    else if (scope.view === "image") setView("spectrum");
   }
+  render(true);
+  schedule();
 }
 
-function toggleTapeRecord() {
-  const enabled = tapeRecordButton.getAttribute("aria-pressed") !== "true";
-  tapeRecordButton.setAttribute("aria-pressed", String(enabled));
-  tapeRecordButton.textContent = enabled ? "Rec" : "Tape";
+function freeze() {
+  if (live) return togglePlay();
+  frozen = !frozen;
+  if (frozen) {
+    stopAuto();
+    if (recording) stopRecording();
+    scope.previous = null;
+    scope.draw();
+  }
+  updateStatus();
+  schedule();
 }
 
-function playTape() {
-  if (tapeFrames.length < 2 || tapePlaying) return;
-  tapePlaying = true;
-  let index = 0;
-  const timer = setInterval(() => {
-    const frame = tapeFrames[index];
-    coherenceLabel.textContent = `${Math.round(frame.coherence * 100)}%`;
-    callsignLabel.textContent = frame.callsign;
-    index += 1;
-    if (index >= tapeFrames.length) {
-      clearInterval(timer);
-      tapePlaying = false;
-    }
-  }, 280);
-}
-
-function clearTape() {
-  tapeFrames = [];
-  tapeCount.textContent = "0 frames";
-  tapePlayButton.disabled = true;
-  tapeClearButton.disabled = true;
+function nudge(key, delta) {
+  stopAuto();
+  tune({ ...station, [key]: Number((station[key] + delta).toFixed(3)) }, false);
 }
 
 function scan() {
-  seedInput.value = stations[Math.floor(Math.random() * stations.length)];
-  challengeSolved = false;
-  challengeStatus.textContent = "listening";
-  frequencyInput.value = (2 + Math.random() * 16).toFixed(2);
-  noiseInput.value = (Math.random() * 0.72).toFixed(2);
-  packetsInput.value = String(12 + Math.floor(Math.random() * 24));
-  start = performance.now();
-  loadState(true);
+  const available = HUNT_POOL.filter((seed) => seed !== station.seed);
+  tune({
+    seed: available[Math.floor(Math.random() * available.length)],
+    mode: station.mode, modulation: station.modulation,
+    frequency: (2 + Math.random() * 16).toFixed(2),
+    noise: (Math.random() * 0.72).toFixed(2), packets: 12 + Math.floor(Math.random() * 24),
+  });
 }
 
-function usePreset(event) {
-  const button = event.currentTarget;
-  seedInput.value = button.dataset.seed;
-  frequencyInput.value = button.dataset.frequency;
-  noiseInput.value = button.dataset.noise;
-  packetsInput.value = button.dataset.packets;
-  if (button.dataset.mode) modeInput.value = button.dataset.mode;
-  if (button.dataset.modulation && modulationInput) modulationInput.value = button.dataset.modulation;
-  start = performance.now();
-  loadState(true);
-  showToast(`Preset: ${button.textContent.trim()}`);
+function stopAuto() {
+  clearInterval(autoTimer);
+  autoTimer = null;
+  pressed("auto-scan", false);
 }
 
-function readStore(key, legacyKey) {
+function toggleAuto() {
+  if (autoTimer) return stopAuto();
+  if (frozen) frozen = false;
+  scan();
+  autoTimer = setInterval(scan, 4500);
+  pressed("auto-scan", true);
+}
+
+function makePresets() {
+  for (const preset of presets) {
+    const button = node("button", "", "preset");
+    const { waveform } = buildTransmission(preset.station);
+    const chart = node("canvas");
+    chart.width = 320;
+    chart.height = 62;
+    chart.setAttribute("aria-hidden", "true");
+    const ctx = chart.getContext("2d");
+    ctx.strokeStyle = "#90deca";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    waveform.forEach((value, i) => ctx.lineTo(i * 2, 31 - 35 * value));
+    ctx.stroke();
+    button.append(node("strong", preset.name), chart, node("span", preset.station.frequency.toFixed(2) + " MHz"));
+    button.title = preset.station.seed;
+    button.onclick = () => { stopAuto(); tune(preset.station); };
+    el("preset-grid").append(button);
+    preset.button = button;
+  }
+}
+
+for (const key of fields) {
+  const field = input(key);
+  field.addEventListener("input", () => {
+    stopAuto();
+    tune({ ...station, [key]: field.value }, key === "seed");
+  });
+  if (field.type === "text") field.onblur = () => {
+    field.value = station[key];
+    if (key === "seed" && historyLog.length) historyLog[0].typing = false;
+  };
+}
+el("direct").onchange = (event) => {
+  if (!Number.isFinite(event.target.valueAsNumber)) {
+    event.target.value = station.frequency.toFixed(3);
+    return;
+  }
+  stopAuto();
+  tune({ ...station, frequency: event.target.value }, false);
+};
+el("direct").onkeydown = (event) => { if (event.key === "Enter") event.target.blur(); };
+click("minus", () => nudge("frequency", -0.01));
+click("plus", () => nudge("frequency", 0.01));
+click("event-seed", () => { stopAuto(); tune(listPresets().at(-1)); });
+click("mix-clear", () => tune({ ...station, mix_seed: "", mix_amount: 0 }, false));
+click("scan", () => { stopAuto(); scan(); });
+click("auto-scan", toggleAuto);
+click("freeze", freeze);
+click("live-stream", () => {
+  if (live) finishTape();
+  fast = !fast;
+  if (fast) frozen = false;
+  updateStatus();
+  schedule();
+});
+click("fullscreen", async () => {
+  const panel = document.querySelector(".stage");
   try {
-    const raw = localStorage.getItem(key) || (legacyKey ? localStorage.getItem(legacyKey) : null) || "[]";
-    return JSON.parse(raw);
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (panel.requestFullscreen) await panel.requestFullscreen();
+    else panel.classList.toggle("expanded");
+  } catch { panel.classList.toggle("expanded"); }
+});
+for (const button of all("[data-view]")) button.onclick = () => setView(button.dataset.view);
+
+function interact(event) {
+  const canvas = scope.canvas;
+  const rect = canvas.getBoundingClientRect();
+  const hit = scope.hit(event.clientX - rect.left, event.clientY - rect.top);
+  if (hit?.frequency) {
+    if (event.type === "pointerdown") canvas.setPointerCapture(event.pointerId);
+    stopAuto();
+    tune({ ...station, frequency: hit.frequency }, false);
+  } else if (scope.view === "radar" && event.type === "pointerdown") {
+    scope.lock = hit?.packet?.id ?? null;
+    scope.draw();
+    showDecode();
+  }
+}
+scope.canvas.onpointerdown = interact;
+scope.canvas.onpointermove = (event) => {
+  if (scope.canvas.hasPointerCapture(event.pointerId)) interact(event);
+};
+
+click("sound", async () => {
+  if (monitor) {
+    monitor.close();
+    monitor = null;
+  } else {
+    try {
+      monitor = new Monitor();
+      monitor.volume(Number(el("volume").value));
+      monitor.tune(state);
+      await monitor.context.resume();
+    } catch {
+      monitor?.close();
+      monitor = null;
+      toast("Audio unavailable in this browser");
+    }
+  }
+  pressed("sound", !!monitor);
+  el("sound").querySelector("span").textContent = monitor ? "Mute" : "Listen";
+});
+el("volume").oninput = (event) => {
+  showRange(event.target);
+  monitor?.volume(event.target.valueAsNumber);
+};
+
+// Tapes contain station settings and the simulation clock. A preview never mutates
+// the live station, its log, or hunt progress.
+function updateDeck() {
+  // Keep the receiver open while there is a tape in memory.
+  const postcards = document.querySelector(".postcard-link");
+  postcards.target = tape.length || recording ? "_blank" : "_self";
+  postcards.title = postcards.target === "_blank" ?
+    "Open audio postcards in a new tab to keep your tape" : "Send a message through sound";
+  pressed("tape-record", recording);
+  el("tape-record").querySelector("span").textContent = recording ? "Stop" : "Record";
+  el("tape-play").querySelector("span").textContent = playing ? "Pause" : "Play";
+  icon(el("tape-play"), playing ? "pause" : "play");
+  el("tape-play").disabled = !tape.length || recording;
+  el("tape-clear").disabled = !tape.length || recording;
+  el("tape-return").disabled = !live;
+  el("seek").disabled = tape.length < 2 || recording;
+  el("seek").max = Math.max(1, tape.length - 1);
+  el("seek").value = head;
+  showRange(el("seek"));
+  text("tape-count", live ? (head + 1) + " / " + tape.length : tape.length + " frames");
+  updateStatus();
+}
+
+function recordFrame() {
+  const at = Math.round(performance.now() - tapeStart);
+  appendFrame(tape, { station, t, at });
+  head = tape.length - 1;
+  updateDeck();
+}
+
+function stopRecording() {
+  recording = false;
+  head = 0;
+  updateDeck();
+}
+
+function preview(index) {
+  stopAuto();
+  clearTimeout(refresh);
+  clearTimeout(playTimer);
+  if (!live) live = { station, t, view: scope.view, lock: scope.lock };
+  head = index;
+  const frame = tape[head];
+  const changed = !stationMatches(station, frame.station);
+  station = frame.station;
+  t = frame.t;
+  if (!["sstv", "fax"].includes(station.mode) && scope.view === "image") setView("spectrum");
+  render(changed);
+  updateDeck();
+  if (!playing) return;
+  if (head === tape.length - 1) {
+    playing = false;
+    updateDeck();
+  } else {
+    playTimer = setTimeout(() => preview(head + 1), nextFrameDelay(tape, head));
+  }
+}
+
+function togglePlay() {
+  if (recording || !tape.length) return;
+  playing = !playing;
+  preview(playing && head === tape.length - 1 ? 0 : head);
+}
+
+function finishTape(restore = true) {
+  playing = false;
+  clearTimeout(playTimer);
+  if (live && restore) {
+    ({ station, t } = live);
+    scope.lock = live.lock;
+    setView(live.view);
+  }
+  live = null;
+  head = 0;
+  if (restore) {
+    render(true);
+    schedule();
+  }
+  updateDeck();
+}
+
+click("tape-record", () => {
+  if (recording) return stopRecording();
+  if (live) finishTape();
+  frozen = false;
+  recording = true;
+  tapeStart = performance.now() - (tape.length ? tape.at(-1).at + 400 : 0);
+  recordFrame();
+  schedule();
+});
+click("tape-return", () => finishTape());
+click("tape-play", togglePlay);
+click("tape-clear", () => {
+  if (live) finishTape();
+  tape = [];
+  updateDeck();
+});
+el("seek").oninput = (event) => {
+  playing = false;
+  preview(event.target.valueAsNumber);
+};
+
+// Local banks keep the previous release's keys. Sessions and URL phrases are
+// always inserted via textContent, including labels shown inside buttons.
+function read(key, fallback) {
+  try {
+    const raw = localStorage.getItem("murmurarium-" + key) ??
+      (fallback ? localStorage.getItem("spectral-switchboard-" + key) : null);
+    const parsed = JSON.parse(raw || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch { return []; }
+}
+
+function save(key, value) {
+  try {
+    localStorage.setItem("murmurarium-" + key, JSON.stringify(value));
   } catch {
-    return [];
+    setTimeout(() => toast("Storage unavailable. Export your session before closing."), 0);
   }
 }
 
-function loadBookmarks() {
-  return readStore(BOOKMARK_KEY, "spectral-switchboard-bookmarks");
+const banks = {};
+for (const [name, bank] of Object.entries(BANKS)) {
+  try { banks[name] = validateBank(name, read(bank.key, true)); }
+  catch { banks[name] = []; }
 }
 
-function renderBookmarks() {
-  if (!bookmarkBar) return;
-  const items = loadBookmarks();
-  if (bookmarkCount) bookmarkCount.textContent = `${items.length} / ${BOOKMARK_MAX}`;
-  bookmarkBar.innerHTML = items
-    .map(
-      (item, index) => `
-        <div class="bookmark-slot" role="listitem">
-          <button type="button" class="bookmark-load" data-index="${index}" title="${item.seed}">
-            <span class="bookmark-call">${item.callsign || `B${index + 1}`}</span>
-            <span class="bookmark-meta">${item.mode || "voice"} · ${item.modulation || "am"}</span>
-          </button>
-          <button type="button" class="bookmark-clear" data-index="${index}" aria-label="Remove bookmark ${index + 1}">×</button>
-        </div>
-      `
-    )
-    .join("");
-  bookmarkBar.querySelectorAll(".bookmark-load").forEach((button) => {
-    button.addEventListener("click", () => {
-      const entry = items[Number(button.dataset.index)];
-      applyStationSnapshot(entry);
-      start = performance.now();
-      loadState(true);
-      showToast(`Recalled ${entry.callsign || "bookmark"}`);
-    });
+function addEntry(name, entry) {
+  const bank = BANKS[name];
+  banks[name] = [entry, ...banks[name]].slice(0, bank.limit);
+  save(bank.key, banks[name]);
+}
+
+function renderEntries(container, items, name) {
+  container.replaceChildren();
+  if (!items.length) container.append(node("p", "No entries yet."));
+  for (const item of items) {
+    const row = node("div", "", "entry");
+    if (item.seed) {
+      const recall = node("button", item.callsign);
+      recall.onclick = () => { closeModal(); stopAuto(); tune(item); };
+      const description = node("div", item.seed);
+      const details = [item.frequency.toFixed(3) + " MHz", item.mode, item.modulation.toUpperCase()];
+      if (item.utc) details.push("RST " + item.rst, item.utc.slice(0, 16).replace("T", " ") + " UTC");
+      description.append(node("small", details.join(" · ")));
+      row.append(recall, description);
+    } else {
+      row.append(node("strong", item.callsign), node("div", item.text ?? (item.word + " · " + item.grade + " · " + item.coherence + "%")));
+    }
+    if (name) {
+      const remove = node("button", "×", "icon");
+      remove.setAttribute("aria-label", "Remove " + item.callsign);
+      remove.onclick = () => {
+        banks[name] = banks[name].filter((entry) => entry !== item);
+        save(BANKS[name].key, banks[name]);
+        renderLibrary();
+        showControls();
+      };
+      row.append(remove);
+    }
+    container.append(row);
+  }
+}
+
+function renderLibrary() {
+  const query = el("search").value.trim().toLowerCase();
+  el("banks").replaceChildren();
+  for (const name of ["bookmarks", "gallery", "logbook"]) {
+    const matched = banks[name].filter((item) =>
+      [item.seed, item.callsign, item.mode, item.modulation, item.frequency].join(" ").toLowerCase().includes(query));
+    const entries = node("div", "", "entries");
+    el("banks").append(node("h3", name + " · " + matched.length + " / " + BANKS[name].limit), entries);
+    renderEntries(entries, matched, name);
+  }
+}
+el("search").oninput = renderLibrary;
+
+function bookmark() {
+  const index = banks.bookmarks.findIndex((entry) => stationMatches(station, entry));
+  if (index !== -1) {
+    banks.bookmarks.splice(index, 1);
+    save(BANKS.bookmarks.key, banks.bookmarks);
+    toast("Bookmark removed");
+  } else {
+    if (banks.bookmarks.length >= BANKS.bookmarks.limit) return toast("Bookmark bank full. Remove a station in Library.");
+    addEntry("bookmarks", { ...station, callsign: state.signal.callsign, savedAt: Date.now() });
+    toast("Station bookmarked");
+  }
+  showControls();
+}
+
+function logQso() {
+  const qsl = el("qsl").open ? cardStation : { ...station, ...state.qsl };
+  addEntry("logbook", { ...qsl, utc: new Date().toISOString() });
+  toast("Logged " + qsl.callsign);
+}
+
+click("bookmark-save", bookmark);
+click("gallery-save", () => {
+  addEntry("gallery", { ...station, callsign: state.signal.callsign, savedAt: Date.now() });
+  el("search").value = "";
+  renderLibrary();
+  toast("Saved to gallery");
+});
+click("log-qso", logQso);
+click("qsl-log", logQso);
+click("dream-save", () => {
+  if (banks.dreams.some((item) => item.text === state.dream.text)) return toast("Already saved");
+  addEntry("dreams", { ...state.dream, callsign: state.signal.callsign, savedAt: Date.now() });
+  renderEntries(el("dreams"), banks.dreams);
+  toast("Dream saved");
+});
+
+function readHunt() {
+  const stored = read("hunt-" + hunt.date);
+  return new Set(hunt.targets.filter((target) => stored.includes(target.id)).map((target) => target.id));
+}
+
+function selectTarget(target) {
+  closeModal();
+  stopAuto();
+  tune({ ...target, frequency: station.frequency });
+  if (!huntFound.has(target.id)) {
+    toast("Tune to " + target.frequency.toFixed(2) + " MHz to confirm " + target.id, 6500);
+    el("direct").focus();
+    el("direct").select();
+  }
+}
+
+function renderHunt() {
+  text("hunt-progress", huntFound.size + "/" + hunt.targets.length);
+  text("hunt-date", hunt.date + " UTC · " + huntFound.size + " of 5 confirmed");
+  el("hunt-next").disabled = huntFound.size === hunt.targets.length;
+  el("hunt-list").replaceChildren();
+  for (const target of hunt.targets) {
+    const button = node("button", target.id + (huntFound.has(target.id) ? " ✓" : ""));
+    button.onclick = () => selectTarget(target);
+    const row = node("div", "", "entry");
+    const label = node("div", target.hint);
+    label.append(node("small", target.frequency.toFixed(2) + " MHz · " + target.mode + " · " + target.modulation.toUpperCase()));
+    row.append(button, label);
+    el("hunt-list").append(row);
+  }
+}
+
+function checkHunt() {
+  const match = hunt.targets.find((item) => huntMatch(station, item));
+  if (!match || huntFound.has(match.id)) return;
+  huntFound.add(match.id);
+  save("hunt-" + hunt.date, [...huntFound]);
+  renderHunt();
+  toast(huntFound.size === hunt.targets.length ? "Night hunt complete!" : match.id + " confirmed");
+}
+
+function nextHunt() {
+  const target = hunt.targets.find((item) => !huntFound.has(item.id));
+  if (target) selectTarget(target);
+  else toast("All five signals confirmed");
+}
+click("hunt-next", nextHunt);
+
+function describePacket(p) {
+  if (!p) return "Select a packet to read its message.";
+  const marker = state.challenge.markerPacket === p.id ? " · whisper “" + state.challenge.secretWord + "”" : "";
+  return p.phrase + " · " + p.band + " · tone " + p.tone + marker;
+}
+
+function rows(list, values) {
+  list.replaceChildren();
+  for (const [key, value] of Object.entries(values)) {
+    const row = node("div");
+    row.append(node("dt", key), node("dd", value));
+    list.append(row);
+  }
+}
+
+function renderTools(reset) {
+  const { analysis, ionosphere, signal, dna, dream } = state;
+  text("station-info", signal.callsign + " · " + signal.palette.name + " · " + state.rst.code + " RST");
+  rows(el("stats"), {
+    Stability: percent(signal.stability), Coherence: percent(analysis.coherence),
+    Carrier: signal.carrier.toFixed(3) + " MHz", Grade: analysis.signalGrade,
+    Links: analysis.linkCount, Strongest: analysis.strongestPacket.label,
+    Ionosphere: ionosphere.layer + " · " + Math.round(ionosphere.skipKm) + " km",
+    Interference: percent(analysis.interference), Dominant: analysis.dominantFrequency + " MHz",
   });
-  bookmarkBar.querySelectorAll(".bookmark-clear").forEach((button) => {
-    button.addEventListener("click", () => {
-      const next = loadBookmarks().filter((_, i) => i !== Number(button.dataset.index));
-      localStorage.setItem(BOOKMARK_KEY, JSON.stringify(next));
-      renderBookmarks();
-      showToast("Bookmark removed");
-    });
-  });
+  el("bands").replaceChildren(...analysis.bandPlan.map((band) => {
+    const row = node("div", band.hz.toFixed(2) + " MHz");
+    const meter = node("meter");
+    meter.value = band.amp;
+    row.append(meter, node("span", percent(band.amp)));
+    return row;
+  }));
+  el("timeline").replaceChildren(...state.timeline.map((point) => {
+    const bar = node("div", percent(point.coherence));
+    bar.style.setProperty("--level", percent(point.coherence));
+    bar.title = point.t + " seconds";
+    return bar;
+  }));
+  text("dream-text", dream.mood + " · " + dream.text);
+  if (!reset) return;
+  text("relay-code", encodeRelay(station));
+  text("dna-hash", dna.hash + " · " + percent(dna.resonance) + " resonance" +
+    (dna.hybrid ? " · " + percent(dna.hybrid.score) + " hybrid match" : ""));
+  el("dna-bars").replaceChildren(...dna.bars.map((level) => {
+    const bar = node("div");
+    bar.style.setProperty("--level", percent(level));
+    return bar;
+  }));
+  text("challenge-hint", state.challenge.hint);
+  text("packet-detail", describePacket(state.packets.find((packet) => packet.id === scope.lock)));
+  el("packet-list").replaceChildren(...[...state.packets].sort((a, b) => b.strength - a.strength).map((packet) => {
+    const button = node("button", packet.glyph + " " + packet.label + " · " + percent(packet.strength));
+    button.setAttribute("aria-pressed", String(packet.id === scope.lock));
+    button.onclick = () => {
+      scope.lock = packet.id;
+      for (const item of all("#packet-list button")) item.setAttribute("aria-pressed", String(item === button));
+      text("packet-detail", describePacket(packet));
+      showDecode();
+      scope.draw();
+    };
+    return button;
+  }));
 }
 
-function saveBookmark() {
-  if (!state) return;
-  const items = loadBookmarks();
-  if (items.length >= BOOKMARK_MAX) {
-    showToast("Bookmark bank full (12 max)");
-    hoverText.textContent = "Bookmark bank is full — clear a slot first.";
-    return;
+click("inspect", () => {
+  el("challenge").open = true;
+  el("challenge").scrollIntoView({ block: "start" });
+  el("challenge").querySelector("summary").focus({ preventScroll: true });
+});
+el("challenge-form").onsubmit = (event) => {
+  event.preventDefault();
+  const word = el("guess").value.trim().toLowerCase();
+  if (word !== state.challenge.secretWord) return text("challenge-status", "Try another packet with that glyph.");
+  text("challenge-status", "Solved · " + word);
+  const callsign = state.signal.callsign;
+  if (!banks.leaderboard.some((item) => item.callsign === callsign && item.word === word)) {
+    addEntry("leaderboard", {
+      callsign, word, grade: state.analysis.signalGrade,
+      coherence: Math.round(state.analysis.coherence * 100), solvedAt: Date.now(),
+    });
+    renderEntries(el("leaderboard"), banks.leaderboard);
   }
-  const snapshot = { ...currentStationSnapshot(), callsign: state.signal.callsign, savedAt: Date.now() };
-  const duplicate = items.some(
-    (item) =>
-      item.seed === snapshot.seed &&
-      item.mode === snapshot.mode &&
-      item.modulation === snapshot.modulation &&
-      item.frequency === snapshot.frequency
-  );
-  if (duplicate) {
-    showToast("Already bookmarked");
-    return;
+};
+el("relay-import").onsubmit = (event) => {
+  event.preventDefault();
+  try {
+    const next = stationFrom(decodeRelay(el("relay-paste").value));
+    stopAuto();
+    tune(next);
+    closeModal();
+    toast("Relay restored");
+  } catch { toast("Invalid relay code"); }
+};
+el("dna-compare").onsubmit = (event) => {
+  event.preventDefault();
+  const match = compareDna(state.dna.hash, el("dna-input").value);
+  text("dna-result", percent(match.score) + " match · " + match.overlap + " matching positions");
+};
+
+async function copy(value) {
+  try {
+    await navigator.clipboard.writeText(value);
+    toast("Copied to clipboard");
+  } catch {
+    openModal("clipboard");
+    const field = el("clipboard").querySelector("input");
+    field.value = value;
+    field.select();
   }
-  items.unshift(snapshot);
-  localStorage.setItem(BOOKMARK_KEY, JSON.stringify(items.slice(0, BOOKMARK_MAX)));
-  renderBookmarks();
-  showToast("Station bookmarked");
+}
+
+function download(name, href) {
+  const link = node("a");
+  link.download = name;
+  link.href = href;
+  link.click();
+}
+
+function saveFile(name, data, type = "application/json") {
+  const href = URL.createObjectURL(new Blob([type === "application/json" ? JSON.stringify(data, null, 2) : data], { type }));
+  download(name, href);
+  setTimeout(() => URL.revokeObjectURL(href), 1500);
 }
 
 function exportSession() {
-  const session = {
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    station: currentStationSnapshot(),
-    gallery: loadGallery(),
-    bookmarks: loadBookmarks(),
-    leaderboard: loadLeaderboard(),
-    dreams: loadDreamJournal(),
-    logbook: loadLogbook(),
-    huntFound: loadHuntFound(),
-    frozen: isFrozen,
-    liveStream: liveStreamActive,
-  };
-  const blob = new Blob([JSON.stringify(session, null, 2)], { type: "application/json" });
-  const link = document.createElement("a");
-  link.download = `murmurarium-session-${Date.now()}.json`;
-  link.href = URL.createObjectURL(blob);
-  link.click();
-  URL.revokeObjectURL(link.href);
-  showToast("Session exported");
+  saveFile("murmurarium-session.json", {
+    version: 2, exportedAt: new Date().toISOString(), station, t, tape, ...banks,
+    huntFound: [...huntFound], huntDate: hunt.date, frozen, liveStream: fast,
+  });
 }
 
-function importSessionFromFile(file) {
+async function importSession(file) {
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const session = JSON.parse(String(reader.result || "{}"));
-      if (session.station) applyStationSnapshot(session.station);
-      if (Array.isArray(session.gallery)) {
-        localStorage.setItem(GALLERY_KEY, JSON.stringify(session.gallery.slice(0, 12)));
-        renderGallery();
-      }
-      if (Array.isArray(session.bookmarks)) {
-        localStorage.setItem(BOOKMARK_KEY, JSON.stringify(session.bookmarks.slice(0, BOOKMARK_MAX)));
-        renderBookmarks();
-      }
-      if (Array.isArray(session.leaderboard)) {
-        localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(session.leaderboard.slice(0, 8)));
-        renderLeaderboard();
-      }
-      if (Array.isArray(session.dreams)) {
-        localStorage.setItem(DREAM_JOURNAL_KEY, JSON.stringify(session.dreams.slice(0, 10)));
-        renderDreamJournal();
-      }
-      if (Array.isArray(session.logbook)) {
-        localStorage.setItem(LOGBOOK_KEY, JSON.stringify(session.logbook.slice(0, 40)));
-        renderLogbook();
-      }
-      start = performance.now();
-      loadState(true);
-      showToast("Session imported");
-    } catch {
-      showToast("Invalid session file");
-    }
-  };
-  reader.readAsText(file);
-}
-
-function loadGallery() {
-  return readStore(GALLERY_KEY, "spectral-switchboard-gallery");
-}
-
-function renderGallery() {
-  const items = loadGallery();
-  galleryCount.textContent = `${items.length} saved`;
-  galleryList.innerHTML = items
-    .map(
-      (item, index) => `
-        <li>
-          <button type="button" data-index="${index}" class="gallery-load">${item.callsign}</button>
-          <span>${item.seed}</span>
-        </li>
-      `
-    )
-    .join("");
-  galleryList.querySelectorAll(".gallery-load").forEach((button) => {
-    button.addEventListener("click", () => {
-      const entry = items[Number(button.dataset.index)];
-      if (!entry) return;
-      applyStationSnapshot(entry);
-      start = performance.now();
-      loadState(true);
-      showToast(`Gallery: ${entry.callsign || "station"}`);
-    });
-  });
-}
-
-function loadLeaderboard() {
-  return readStore(LEADERBOARD_KEY, "spectral-switchboard-leaderboard");
-}
-
-function renderLeaderboard() {
-  const entries = loadLeaderboard();
-  leaderboardCount.textContent = `${entries.length} solves`;
-  leaderboardList.innerHTML = entries
-    .map(
-      (entry, index) => `
-        <li>
-          <span class="leaderboard-rank">${index + 1}</span>
-          <span>
-            <strong>${entry.callsign}</strong>
-            <em>${entry.word} · ${entry.grade}</em>
-          </span>
-          <b>${entry.coherence}%</b>
-        </li>
-      `
-    )
-    .join("");
-}
-
-function recordLeaderboardSolve() {
-  if (!state?.challenge || !challengeSolved) return;
-  const entries = loadLeaderboard();
-  const entry = {
-    callsign: state.signal.callsign,
-    word: state.challenge.secretWord,
-    grade: state.analysis.signalGrade || "—",
-    coherence: Math.round(state.analysis.coherence * 100),
-    solvedAt: Date.now(),
-  };
-  const duplicate = entries.some((item) => item.word === entry.word && item.callsign === entry.callsign);
-  if (!duplicate) {
-    entries.unshift(entry);
-    localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(entries.slice(0, 8)));
-    renderLeaderboard();
+  if (file.size > MAX_SESSION) return toast("Session exceeds 2 MB");
+  let session;
+  try { session = parseSession(await file.text(), hunt.date); }
+  catch { return toast("Invalid session. Your current session is unchanged."); }
+  stopAuto();
+  stopRecording();
+  finishTape(false);
+  for (const [name, items] of Object.entries(session.banks)) {
+    banks[name] = items;
+    save(BANKS[name].key, items);
   }
+  for (const id of session.hunt) huntFound.add(id);
+  save("hunt-" + hunt.date, [...huntFound]);
+  renderHunt();
+  fast = session.fast;
+  frozen = session.frozen || motion.matches;
+  t = session.t;
+  tape = session.tape;
+  updateDeck();
+  tune(session.station, false);
+  closeModal();
+  toast("Session restored");
 }
 
-function exportGallery() {
-  const items = loadGallery();
-  if (!items.length) {
-    hoverText.textContent = "Gallery is empty — save a station first.";
-    return;
-  }
-  const blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json" });
-  const link = document.createElement("a");
-  link.download = `murmurarium-gallery-${Date.now()}.json`;
-  link.href = URL.createObjectURL(blob);
-  link.click();
-  URL.revokeObjectURL(link.href);
-  showToast(`Exported ${items.length} station(s)`);
+let cardStation;
+function openCard() {
+  cardStation = { ...station, ...state.qsl };
+  openModal("qsl");
 }
 
-function toggleLiveStream() {
-  const enabled = liveStreamButton.getAttribute("aria-pressed") !== "true";
-  liveStreamButton.setAttribute("aria-pressed", String(enabled));
-  liveStreamActive = enabled;
-  if (enabled) {
-    isFrozen = false;
-    freezeButton.setAttribute("aria-pressed", "false");
-    freezeButton.textContent = "Freeze";
-    hoverText.textContent = "Live local stream — fast ticks from the onboard engine.";
-    showToast("Live stream on");
-  } else {
-    hoverText.textContent = "Live stream stopped.";
-    showToast("Live stream off");
-  }
-}
+click("copy-text", () => copy(el("decoded").textContent));
+click("share", () => copy(currentUrl()));
+click("relay-copy", () => copy(encodeRelay(station)));
+click("qsl-open", openCard);
+click("export-qsl", openCard);
+click("qsl-download", () => download("qsl-" + cardStation.callsign + ".png", el("qsl-canvas").toDataURL()));
+click("capture", () => download(state.signal.callsign + "-scope.png", scope.canvas.toDataURL()));
+click("export-wav", () => saveFile(state.signal.callsign + ".wav", encodeWav(renderClip(state)), "audio/wav"));
+click("export-json", () => saveFile(state.signal.callsign + ".json", state));
+click("gallery-export", () => saveFile("murmurarium-gallery.json", banks.gallery));
+click("session-export", exportSession);
+click("session-import", () => el("session-file").click());
+el("session-file").onchange = (event) => {
+  importSession(event.target.files[0]);
+  event.target.value = "";
+};
 
-function saveToGallery() {
-  if (!state) return;
-  const items = loadGallery();
-  items.unshift({ callsign: state.signal.callsign, ...currentStationSnapshot(), savedAt: Date.now() });
-  localStorage.setItem(GALLERY_KEY, JSON.stringify(items.slice(0, 12)));
-  renderGallery();
-  showToast("Saved to gallery");
-}
-
-function toggleFullscreen() {
-  const target = document.querySelector(".stage");
-  if (!document.fullscreenElement) target.requestFullscreen?.();
-  else document.exitFullscreen?.();
-}
-
-async function shareStation() {
-  syncUrlState();
-  const url = `${window.location.origin}${window.location.pathname}${window.location.search}${window.location.hash}`;
-  try {
-    await navigator.clipboard.writeText(url);
-    hoverText.textContent = "Station link copied to clipboard.";
-    showToast("Share URL copied");
-  } catch {
-    hoverText.textContent = url;
-    showToast("Copy failed — URL in hover text");
-  }
-}
-
-function capture() {
-  const link = document.createElement("a");
-  link.download = `murmurarium-${Date.now()}.png`;
-  link.href = canvas.toDataURL("image/png");
-  link.click();
-}
-
-function exportJson() {
-  if (!state) return;
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-  const link = document.createElement("a");
-  link.download = `murmurarium-${state.signal.callsign}.json`;
-  link.href = URL.createObjectURL(blob);
-  link.click();
-  URL.revokeObjectURL(link.href);
-  showToast("Transmission JSON exported");
-}
-
-function exportWav() {
-  if (!state?.waveform?.length) return;
-  const sampleRate = 8000;
-  const samples = state.waveform.flatMap((sample, index) => {
-    const tone = state.packets[index % state.packets.length]?.tone ?? 60;
-    const hz = 440 * 2 ** ((tone - 69) / 12);
-    const wobble = Math.sin((index / state.waveform.length) * Math.PI * 2 * (hz / 120));
-    return [Math.max(-1, Math.min(1, sample * 0.7 + wobble * 0.25))];
-  });
-  const repeated = [];
-  const stretch = Math.max(1, Math.floor(sampleRate / 40));
-  samples.forEach((sample) => {
-    for (let index = 0; index < stretch; index += 1) repeated.push(sample);
-  });
-  const buffer = new ArrayBuffer(44 + repeated.length * 2);
-  const view = new DataView(buffer);
-  const writeString = (offset, text) => {
-    for (let index = 0; index < text.length; index += 1) view.setUint8(offset + index, text.charCodeAt(index));
-  };
-  writeString(0, "RIFF");
-  view.setUint32(4, 36 + repeated.length * 2, true);
-  writeString(8, "WAVE");
-  writeString(12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  writeString(36, "data");
-  view.setUint32(40, repeated.length * 2, true);
-  repeated.forEach((sample, index) => {
-    view.setInt16(44 + index * 2, sample * 0x7fff, true);
-  });
-  const link = document.createElement("a");
-  link.download = `murmurarium-${state.signal.callsign}-${Date.now()}.wav`;
-  link.href = URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }));
-  link.click();
-  URL.revokeObjectURL(link.href);
-  showToast("WAV exported");
-}
-
-function toggleFreeze() {
-  isFrozen = !isFrozen;
-  freezeButton.setAttribute("aria-pressed", String(isFrozen));
-  freezeButton.textContent = isFrozen ? "Resume" : "Freeze";
-  if (!isFrozen) {
-    start = performance.now();
-    loadState(true);
-  }
-}
-
-function toggleSound() {
-  if (audio) {
-    audio.oscillators.forEach((osc) => osc.stop());
-    audio.noiseSource?.stop();
-    audio.context.close();
-    audio = null;
-    soundButton.setAttribute("aria-pressed", "false");
-    return;
-  }
-  const AudioContext = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContext || !state) return;
-  const context = new AudioContext();
-  const gain = context.createGain();
-  gain.gain.value = 0.032;
-  const noiseGain = context.createGain();
-  noiseGain.gain.value = Number(noiseInput.value) * 0.018;
-  const noiseBuffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
-  const noiseData = noiseBuffer.getChannelData(0);
-  for (let index = 0; index < noiseData.length; index += 1) noiseData[index] = (Math.random() * 2 - 1) * 0.35;
-  const noiseSource = context.createBufferSource();
-  noiseSource.buffer = noiseBuffer;
-  noiseSource.loop = true;
-  noiseSource.connect(noiseGain);
-  noiseGain.connect(gain);
-  gain.connect(context.destination);
-  noiseSource.start();
-  const oscillators = state.packets.slice(0, 5).map((packet, index) => {
-    const osc = context.createOscillator();
-    const localGain = context.createGain();
-    osc.type = index % 2 === 0 ? "sawtooth" : "sine";
-    osc.frequency.value = midiToHz(packet.tone);
-    localGain.gain.value = 0.16;
-    osc.connect(localGain);
-    localGain.connect(gain);
-    osc.start();
-    return osc;
-  });
-  audio = { context, oscillators, noiseGain, noiseSource };
-  soundButton.setAttribute("aria-pressed", "true");
-}
-
-function updateAudio() {
-  if (!audio || !state) return;
-  audio.noiseGain.gain.setTargetAtTime(Number(noiseInput.value) * 0.018, audio.context.currentTime, 0.15);
-  state.packets.slice(0, audio.oscillators.length).forEach((packet, index) => {
-    audio.oscillators[index].frequency.setTargetAtTime(midiToHz(packet.tone), audio.context.currentTime, 0.12);
-  });
-}
-
-function midiToHz(note) {
-  return 440 * 2 ** ((note - 69) / 12);
-}
-
-function cssVar(name) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-}
-
-function alpha(hex, opacity) {
-  const value = hex.replace("#", "");
-  const r = parseInt(value.slice(0, 2), 16);
-  const g = parseInt(value.slice(2, 4), 16);
-  const b = parseInt(value.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${opacity})`;
-}
-
-function nudge(input, delta, min, max, digits) {
-  const next = Math.min(max, Math.max(min, Number(input.value) + delta));
-  input.value = digits == null ? String(Math.round(next)) : next.toFixed(digits);
-  loadState(true);
-}
-
-canvas.addEventListener("pointermove", (event) => {
-  const rect = canvas.getBoundingClientRect();
-  pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-});
-canvas.addEventListener("pointerleave", () => {
-  pointer = { x: -1, y: -1 };
-});
-canvas.addEventListener("pointerdown", (event) => {
-  const rect = canvas.getBoundingClientRect();
-  const x = event.clientX - rect.left;
-  const y = event.clientY - rect.top;
-  if (inLayout(spectrumLayout, x, y)) {
-    const u = (x - spectrumLayout.left) / spectrumLayout.width;
-    const hz = 1.0 + u * (35 * 0.54);
-    frequencyInput.value = Math.min(19.9, Math.max(1, hz)).toFixed(2);
-    loadState(true);
-    showToast(`Tuned ${Number(frequencyInput.value).toFixed(2)} MHz`);
-    return;
-  }
-  const radius = Math.min(canvas.clientWidth, canvas.clientHeight) * 0.29;
-  const hovered = findHovered(canvas.clientWidth, canvas.clientHeight, canvas.clientWidth * 0.64, canvas.clientHeight * 0.48, radius);
-  if (hovered) {
-    lockedPacketId = hovered.id;
-    showToast(hovered.label);
-  }
-});
-
-[frequencyInput, noiseInput].forEach((input) => {
-  input.addEventListener("wheel", (event) => {
-    event.preventDefault();
-    const step = Number(input.step) || 0.01;
-    const delta = event.deltaY > 0 ? -step : step;
-    nudge(input, delta, Number(input.min), Number(input.max), input === packetsInput ? null : 2);
-  }, { passive: false });
-});
-
-seedInput.addEventListener("input", () => loadState(true));
-frequencyInput.addEventListener("input", () => loadState(true));
-noiseInput.addEventListener("input", () => loadState(true));
-packetsInput.addEventListener("input", () => loadState(true));
-modeInput.addEventListener("change", () => loadState(true));
-modulationInput?.addEventListener("change", () => {
-  loadState(true);
-  showToast(`Modulation: ${modulationInput.value}`);
-});
-mixSeedInput.addEventListener("input", () => loadState(true));
-mixAmountInput.addEventListener("input", () => loadState(true));
-scanButton.addEventListener("click", scan);
-autoScanButton.addEventListener("click", toggleAutoScan);
-eventSeedButton.addEventListener("click", loadEventSeed);
-tapeRecordButton.addEventListener("click", toggleTapeRecord);
-tapePlayButton.addEventListener("click", playTape);
-tapeClearButton.addEventListener("click", clearTape);
-challengeForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  if (!state?.challenge) return;
-  const guess = challengeGuess.value.trim().toLowerCase();
-  if (guess === state.challenge.secretWord) {
-    challengeSolved = true;
-    challengeStatus.textContent = "solved";
-    recordLeaderboardSolve();
-    hoverText.textContent = `Challenge cleared: the hidden word was "${state.challenge.secretWord}".`;
-    showToast("Challenge solved");
-  } else {
-    challengeStatus.textContent = "miss";
-    hoverText.textContent = "Not quite. Keep tuning and inspect the packet stack.";
-  }
-});
-shareButton.addEventListener("click", shareStation);
-fullscreenButton.addEventListener("click", toggleFullscreen);
-gallerySaveButton.addEventListener("click", saveToGallery);
-galleryExportButton.addEventListener("click", exportGallery);
-liveStreamButton.addEventListener("click", toggleLiveStream);
-freezeButton.addEventListener("click", toggleFreeze);
-captureButton.addEventListener("click", capture);
-exportButton.addEventListener("click", exportJson);
-exportWavButton.addEventListener("click", exportWav);
-dreamSaveButton.addEventListener("click", saveDreamEntry);
-bookmarkSaveButton?.addEventListener("click", saveBookmark);
-sessionExportButton?.addEventListener("click", exportSession);
-sessionImportButton?.addEventListener("click", () => sessionFileInput?.click());
-sessionFileInput?.addEventListener("change", () => {
-  const file = sessionFileInput.files?.[0];
-  importSessionFromFile(file);
-  sessionFileInput.value = "";
-});
-relayCopyButton.addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(relayCode.textContent);
-    showToast("Relay code copied");
-  } catch {
-    hoverText.textContent = relayCode.textContent;
-  }
-});
-relayImportForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  importRelayCode(relayPasteInput.value);
-});
-dnaCompareForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  compareDnaHashes(dnaCompareInput.value);
-});
-soundButton.addEventListener("click", toggleSound);
-presetButtons.forEach((button) => button.addEventListener("click", usePreset));
-huntNextButton?.addEventListener("click", tuneNextHunt);
-logQsoButton?.addEventListener("click", logQso);
-qslOpenButton?.addEventListener("click", openQsl);
-qslClose?.addEventListener("click", closeQsl);
-qslDownload?.addEventListener("click", downloadQsl);
-helpOpen?.addEventListener("click", () => {
-  helpOverlay.hidden = false;
-});
-helpClose?.addEventListener("click", () => {
-  helpOverlay.hidden = true;
-});
-helpOverlay?.addEventListener("click", (event) => {
-  if (event.target === helpOverlay) helpOverlay.hidden = true;
-});
-qslOverlay?.addEventListener("click", (event) => {
-  if (event.target === qslOverlay) closeQsl();
-});
-deskToggle?.addEventListener("click", () => {
-  const open = document.body.classList.toggle("desk-open");
-  deskToggle.setAttribute("aria-expanded", String(open));
-  deskToggle.textContent = open ? "Stage" : "Desk";
-});
-window.addEventListener("resize", () => {
-  resizeCanvas();
-  if (reducedMotion) draw();
-});
-prefersReducedMotion.addEventListener("change", onReducedMotionChange);
-
+const shortcuts = {
+  s: ["Random station", "scan"], a: ["Auto-scan", "auto-scan"], f: ["Freeze or resume", "freeze"],
+  m: ["Listen or mute", "sound"], l: ["Fast refresh", "live-stream"], b: ["Toggle bookmark", "bookmark-save"],
+  q: ["QSL card", "qsl-open"], h: ["Next hunt target", "hunt-next"], c: ["Capture PNG", "capture"],
+  w: ["Save WAV", "export-wav"], e: ["Save session", "session-export"], r: ["Record or stop tape", "tape-record"],
+  ArrowUp: ["Frequency +0.05 MHz", () => nudge("frequency", 0.05)],
+  ArrowDown: ["Frequency −0.05 MHz", () => nudge("frequency", -0.05)],
+  ArrowLeft: ["Noise −2%", () => nudge("noise", -0.02)],
+  ArrowRight: ["Noise +2%", () => nudge("noise", 0.02)],
+  "?": ["Shortcuts", () => openModal("help")],
+};
+rows(el("shortcuts"), Object.fromEntries(Object.entries(shortcuts).map(([key, [label]]) => [key, label])));
 window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
-    helpOverlay.hidden = true;
-    closeQsl();
-    return;
-  }
-  if (event.target.matches("input, textarea, select")) return;
-  const key = event.key.toLowerCase();
-  if (key === "s") {
-    event.preventDefault();
-    scan();
-  } else if (key === "f") {
-    event.preventDefault();
-    toggleFreeze();
-  } else if (key === "l") {
-    event.preventDefault();
-    toggleLiveStream();
-  } else if (key === "a") {
-    event.preventDefault();
-    toggleAutoScan();
-  } else if (key === "c") {
-    event.preventDefault();
-    capture();
-  } else if (key === "w") {
-    event.preventDefault();
-    exportWav();
-  } else if (key === "b") {
-    event.preventDefault();
-    saveBookmark();
-  } else if (key === "e") {
-    event.preventDefault();
-    exportSession();
-  } else if (key === "q") {
-    event.preventDefault();
-    openQsl();
-  } else if (key === "h") {
-    event.preventDefault();
-    tuneNextHunt();
-  } else if (event.key === "ArrowUp") {
-    event.preventDefault();
-    nudge(frequencyInput, 0.05, 1, 19.9, 2);
-  } else if (event.key === "ArrowDown") {
-    event.preventDefault();
-    nudge(frequencyInput, -0.05, 1, 19.9, 2);
-  } else if (event.key === "ArrowLeft") {
-    event.preventDefault();
-    nudge(noiseInput, -0.02, 0, 1, 2);
-  } else if (event.key === "ArrowRight") {
-    event.preventDefault();
-    nudge(noiseInput, 0.02, 0, 1, 2);
-  } else if (key === "?") {
-    helpOverlay.hidden = !helpOverlay.hidden;
-  }
+  if (event.metaKey || event.ctrlKey || event.altKey || document.querySelector("dialog[open]")) return;
+  if (event.key === "Escape") document.querySelector(".stage").classList.remove("expanded");
+  if (event.target.matches("input, select, textarea")) return;
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  if (!Object.hasOwn(shortcuts, key) || (event.repeat && !key.startsWith("Arrow"))) return;
+  event.preventDefault();
+  const action = shortcuts[key][1];
+  if (typeof action === "function") action();
+  else el(action).click();
 });
 
-setInterval(() => {
-  if (!liveStreamActive) loadState(false);
-  else loadState(false);
-  if (reducedMotion && state) draw();
-}, 120);
-setInterval(updateUtcClock, 1000);
-updateUtcClock();
-resizeCanvas();
-loadUrlState();
-renderGallery();
-renderLeaderboard();
-renderDreamJournal();
-renderBookmarks();
+motion.addEventListener("change", () => {
+  if (motion.matches) {
+    stopAuto();
+    if (live) finishTape();
+    if (!frozen) freeze();
+  }
+});
+document.addEventListener("visibilitychange", schedule);
+document.querySelector(".skip-link").onclick = (event) => {
+  event.preventDefault();
+  el("seed").focus();
+};
+window.addEventListener("hashchange", () => {
+  if (location.hash.includes("seed=")) { stopAuto(); tune(stationFromURL(location)); }
+});
+
+makePresets();
+updateClock();
+setInterval(updateClock, 1000);
 renderHunt();
-renderLogbook();
-document.documentElement.classList.toggle("reduced-motion", reducedMotion);
-if (reducedMotion) {
-  isFrozen = true;
-  freezeButton.setAttribute("aria-pressed", "true");
-  freezeButton.textContent = "Resume";
-}
-loadState(true);
-ensureAnimationLoop();
+if (["sstv", "fax"].includes(station.mode)) scope.view = "image";
+render(true);
+setView(scope.view);
+updateDeck();
+schedule();

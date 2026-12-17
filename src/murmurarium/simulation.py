@@ -253,35 +253,44 @@ def encode_relay(
             f"{_round(float(mix_amount), 3):.3f}",
         ],
         separators=(",", ":"),
+        ensure_ascii=False,
     ).encode("utf-8")
     return urlsafe_b64encode(payload).decode("ascii").rstrip("=")
 
 
 def decode_relay(code: str) -> dict[str, str | float | int]:
+    if not isinstance(code, str) or not code.strip():
+        raise ValueError("Expected a relay code")
     padded = code.strip() + "=" * (-len(code.strip()) % 4)
     raw = json.loads(urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
     if isinstance(raw, list):
-        mix_raw = str(raw[7] if len(raw) > 7 else "")
-        return {
-            "seed": normalize_seed(str(raw[1] if len(raw) > 1 else DEFAULT_SEED)),
-            "frequency": float(raw[2] if len(raw) > 2 else 7.13),
-            "noise": float(raw[3] if len(raw) > 3 else 0.32),
-            "packets": int(raw[4] if len(raw) > 4 else 18),
-            "mode": _normalize_mode(str(raw[5] if len(raw) > 5 else "voice")),
-            "modulation": _normalize_modulation(str(raw[6] if len(raw) > 6 else "am")),
-            "mix_seed": normalize_seed(mix_raw) if mix_raw.strip() else "",
-            "mix_amount": float(raw[8] if len(raw) > 8 else 0.0),
-        }
-    mix_raw = str(raw.get("mix_seed", ""))
+        if len(raw) < 6 or raw[0] != "1":
+            raise ValueError("Unsupported relay")
+        keys = ("seed", "frequency", "noise", "packets", "mode", "modulation", "mix_seed", "mix_amount")
+        raw = dict(zip(keys, raw[1:]))
+    if not isinstance(raw, dict) or not isinstance(raw.get("seed"), str):
+        raise ValueError("Invalid relay")
+    mix_raw = raw.get("mix_seed", "")
+    if not isinstance(mix_raw, str):
+        raise ValueError("Invalid mix station")
+    try:
+        frequency = float(raw.get("frequency", 7.13))
+        noise = float(raw.get("noise", 0.32))
+        packets = float(raw.get("packets", 18))
+        mix_amount = float(raw.get("mix_amount", 0))
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise ValueError("Invalid relay settings") from exc
+    if not all(map(math.isfinite, (frequency, noise, packets, mix_amount))) or not packets.is_integer():
+        raise ValueError("Invalid relay settings")
     return {
-        "seed": normalize_seed(str(raw.get("seed", DEFAULT_SEED))),
-        "frequency": float(raw.get("frequency", 7.13)),
-        "noise": float(raw.get("noise", 0.32)),
-        "packets": int(raw.get("packets", 18)),
+        "seed": normalize_seed(raw["seed"]),
+        "frequency": frequency,
+        "noise": noise,
+        "packets": int(packets),
         "mode": _normalize_mode(str(raw.get("mode", "voice"))),
         "modulation": _normalize_modulation(str(raw.get("modulation", "am"))),
         "mix_seed": normalize_seed(mix_raw) if mix_raw.strip() else "",
-        "mix_amount": float(raw.get("mix_amount", 0.0)),
+        "mix_amount": mix_amount,
     }
 
 
@@ -487,6 +496,7 @@ def _blend_transmissions(
     blended["packets"] = merged_packets
     blended["links"] = links
     blended["analysis"] = analysis
+    blended["challenge"] = _build_challenge(seed_to_int(primary["seed"]), packet_items)
     blended["constellation"] = _build_constellation(packet_items, links)
     blended["vu"] = _round(_clamp(stability * 0.65 + average_from_waveform(waveform) * 0.35, 0.0, 1.0))
     blended["mix"] = {"seed": mix_seed.strip(), "amount": _round(blend)}
@@ -828,7 +838,7 @@ def _build_challenge(seed_int: int, packets: list[Packet]) -> dict[str, Any]:
     marker_index = seed_int % len(packets)
     marker = packets[marker_index]
     return {
-        "hint": f"One packet whispers a hidden word. Strongest glyph: {marker.glyph}.",
+        "hint": f"Look for the hidden word in a packet marked {marker.glyph}.",
         "secretWord": secret,
         "markerPacket": marker.id,
     }

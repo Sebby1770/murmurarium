@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Added M1 audio postcards. The browser and Python CLI exchange short notes and tuned stations through the sound in a WAV file.
+- Added a spectrum and bit inspector with audible interference, single-bit repair, double-bit detection and CRC-32 verification. Added optional local microphone reception in supported browsers.
+- Rebuilt the console with a seven-segment dial, separate scope views, a scrolling waterfall, accessible packet controls and station previews.
+- Added direct frequency entry, drag tuning, a searchable library and a volume control. Listening and WAV downloads use the same seeded score.
+- Replaced label-only tape playback with time-stamped settings, seeking and replay. Version 2 sessions include the tape and support version 1 imports.
+- Updated the night hunt to check the frequency, mode and modulation. Fixed missing challenge markers in mixed signals.
+- Improved session and API validation, legacy relay handling and Unicode parity. Added receiver, audio and HTTP regression tests.
+
 ## 1.0.0 — 2026-09-02
 
 ### Added

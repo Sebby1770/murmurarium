@@ -38,9 +38,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Check web JS parses
+      - name: Check web modules and receiver
         run: |
-          node --check web/engine.js
-          node --check web/app.js
+          npm run check:js
+          node --test tests/*.test.js
       - name: Python/JS engine parity
         run: PYTHONPATH=src python -m unittest tests.test_parity -v
