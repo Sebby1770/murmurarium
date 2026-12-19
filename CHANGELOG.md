@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added Spectral darkroom with two editable images per stereo recording, generated landscapes, drawing tools, image and text import, monitor mixing, undo and redo.
+- Added portable HTML playback, WAV and PNG exports, and a standalone Python scanner. Tests cover pixel recovery, mono cancellation, channel swaps, invalid inputs and cross-language decoding.
 - Added M1 audio postcards. The browser and Python CLI exchange short notes and tuned stations through the sound in a WAV file.
 - Added a spectrum and bit inspector with audible interference, single-bit repair, double-bit detection and CRC-32 verification. Added optional local microphone reception in supported browsers.
 - Rebuilt the console with a seven-segment dial, separate scope views, a scrolling waterfall, accessible packet controls and station previews.

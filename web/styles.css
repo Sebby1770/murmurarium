@@ -424,3 +424,24 @@ code { display: block; margin: 14px 0; overflow-wrap: anywhere; line-height: 1.6
 @media (max-width: 360px) {
   .mast nav button, .postcard-link { font-size: 11px; padding-inline: 0; }
 }
+@media (max-width: 1370px) {
+  .mast nav { margin-inline: auto; gap: 0; }
+  .mast nav button, .postcard-link { padding-inline: 6px; font-size: 13px; }
+  #utc-clock { display: none; }
+}
+@media (max-width: 1020px) {
+  .mast nav button, .postcard-link { padding-inline: 4px; font-size: 12px; }
+  .postcard-link .full { display: none; }
+  .postcard-link > span { text-transform: capitalize; }
+}
+@media (max-width: 870px) {
+  .mast nav { gap: 4px; }
+  .mast nav button, .postcard-link { font-size: 13px; }
+}
+@media (max-width: 600px) {
+  .mast nav { display: grid; grid-template-columns: repeat(6,1fr); gap: 3px; padding-bottom: 8px; }
+  .mast nav button { grid-column: span 2; min-height: 33px; padding: 0; font-size: 12px; }
+  .postcard-link { grid-column: span 3; justify-content: center; min-height: 34px; background: #27211f; }
+  .postcard-link .full, .mast nav .postcard-link svg { display: inline; }
+  .postcard-link > span { text-transform: none; }
+}

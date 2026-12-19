@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101214">
+  <meta name="description" content="Hide two images in one stereo WAV. Paint with sound and recover both pictures from the audio in your browser.">
+  <title>Spectral darkroom · Murmurarium</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./darkroom.css">
+</head>
+<body>
+  <header>
+    <div class="layout mast">
+      <a class="brand" href="./"><img src="./favicon.svg" width="36" height="36" alt="">Murmurarium</a>
+      <a id="receiver" href="./" data-icon="back">Receiver</a>
+      <a id="postcards" href="./postcard.html" data-icon="mail">Audio postcards</a>
+      <button class="text" id="learn" aria-label="How it works" data-icon="help">How it works</button>
+    </div>
+  </header>
+  <main class="layout">
+    <div class="row intro">
+      <div>
+        <h1>Spectral darkroom</h1>
+        <p>Two pictures in one stereo recording. Slide between them to hear each image.</p>
+      </div>
+      <div class="actions downloads">
+        <button id="open" data-icon="upload">Open WAV</button>
+        <button id="save" class="primary" data-icon="export" disabled>Save stereo WAV</button>
+        <input type="file" id="file" accept="audio/wav,.wav" hidden>
+      </div>
+    </div>
+    <div id="error" role="alert" hidden></div>
+    <div class="bench">
+      <section class="panel display" aria-label="Spectrogram">
+        <div class="row strip">
+          <h2><span class="live"></span><span id="status" role="status">Developing…</span></h2>
+          <div class="actions">
+            <button id="tint" class="text" data-icon="mix" aria-pressed="false">Grayscale</button>
+            <button id="png" class="text" data-icon="picture">Save PNG</button>
+          </div>
+        </div>
+        <div class="instrument">
+          <div class="scale" aria-hidden="true"><span>3.2k</span><span>2.5k</span><span>1.7k</span><span>1.0k</span><span>234</span></div>
+          <div id="surface">
+            <canvas id="photo" width="288" height="128" role="img" aria-label="Spectrogram of the current mix. Drag across it with a selected brush to draw."></canvas>
+            <div id="needle" hidden></div>
+          </div>
+          <span class="unit">Hz</span>
+          <div class="ticks" aria-hidden="true"><span>0 s</span><span>3.46</span><span>6.91</span><span>10.37</span><span>13.82 s</span></div>
+        </div>
+        <div class="transport">
+          <button class="primary" id="play" data-icon="play" aria-label="Play mix" disabled></button>
+          <span id="clock">00.00</span>
+          <div class="wave">
+            <canvas id="levels" width="864" height="72" aria-hidden="true"></canvas>
+            <input id="seek" type="range" value="0" min="0" max="13.824" step=".001" aria-label="Seek through audio">
+          </div>
+          <span class="end">13.82</span>
+          <button id="loop" class="icon" data-icon="repeat" aria-label="Repeat" title="Repeat" aria-pressed="false"></button>
+          <label class="gain" data-icon="sound"><input type="range" min="0" max="1" value=".28" step=".01" id="volume" aria-label="Volume"></label>
+        </div>
+        <div class="row lower">
+          <div class="source" id="source">From the receiver</div>
+          <button class="text" id="print" data-icon="export" disabled>Export offline player</button>
+        </div>
+      </section>
+      <aside class="panel tools" aria-label="Signal controls">
+        <h2 data-icon="layers">Stereo channels</h2>
+        <div class="channels">
+          <button aria-label="A · Sum" data-layer="0" aria-pressed="true">
+            <canvas width="288" height="128" aria-hidden="true"></canvas>
+            <span><strong>A</strong> Sum</span>
+          </button>
+          <button aria-label="B · Difference" data-layer="1" aria-pressed="false">
+            <canvas width="288" height="128" aria-hidden="true"></canvas>
+            <span><strong>B</strong> Difference</span>
+          </button>
+        </div>
+        <label class="blend">
+          <span class="row">Monitor mix <output id="balance" for="blend">100% A</output></span>
+          <input id="blend" type="range" min="0" max="100" step="1" value="0">
+        </label>
+        <p class="hint">The WAV always stores both images. A plays in mono. B appears when the right channel is subtracted.</p>
+        <div class="row editor-head">
+          <h2 id="edit-title">Edit A</h2>
+          <div class="actions">
+            <button class="icon" id="undo" aria-label="Undo" title="Undo" data-icon="reset" disabled></button>
+            <button class="icon" id="redo" aria-label="Redo" title="Redo" data-icon="reset" disabled></button>
+          </div>
+        </div>
+        <div class="edit-row">
+          <button id="upload" data-icon="picture">Add image</button>
+          <button id="letter" data-icon="type">Add text</button>
+          <input type="file" id="image" hidden accept="image/jpeg,image/png,image/webp">
+        </div>
+        <div class="brushes">
+          <button data-tool="paint" data-icon="paint" aria-pressed="false">Draw</button>
+          <button data-tool="erase" data-icon="erase" aria-pressed="false">Erase</button>
+          <button class="icon" data-icon="mix" id="negative" aria-label="Invert brightness" title="Invert brightness"></button>
+          <button class="icon" data-icon="trash" id="clear" aria-label="Clear image" title="Clear image"></button>
+        </div>
+        <label id="size-row" hidden>Brush size
+          <input id="size" type="range" min="1" max="20" step="1" value="4">
+        </label>
+        <div class="edit-row scene">
+          <select id="preset" aria-label="Scene">
+            <option value="coast">Sunset relay</option><option value="orbit">Outer planets</option>
+            <option value="waves">Tidal lines</option><option value="iris">Iris</option>
+          </select>
+          <button id="generate" data-icon="shuffle">Generate</button>
+        </div>
+        <p class="hint" id="help">Select A or B to edit. Drop a photo onto the spectrogram to replace that image.</p>
+      </aside>
+    </div>
+    <footer><span>Local processing · 288 × 128 pixels per channel</span><a href="./postcard.html">Send a text postcard ↗</a></footer>
+  </main>
+  <dialog id="about" aria-labelledby="about-title">
+    <button class="icon" data-icon="close" aria-label="Close" autofocus></button>
+    <h2 id="about-title">Develop a stereo recording</h2>
+    <p>Each column becomes 128 tones. Bright pixels sound louder. High pixels play higher notes. The receiver measures these tones from the finished WAV to rebuild your pictures.</p>
+    <p>The left speaker carries A + B and the right carries A − B. Adding the two channels recovers A. Subtracting them recovers B. Move the slider to audition a blend of the two decoded sounds.</p>
+    <p>Try adding a message to B. Save the stereo WAV, then open it here. A mono downmix loses B. Keep the original WAV because trimming or compression can damage the pictures.</p>
+    <p>Anyone with the WAV can recover both images. Files stay on this device. Use the brush, import a PNG, JPEG or WebP, or try the generated scenes. Photos are cropped to fill the frame and converted to grayscale.</p>
+    <p>Press Space to play, A or B to switch channels, and Ctrl or ⌘ Z to undo. With a brush selected, use the arrow keys on the picture and Enter to mark a pixel.</p>
+  </dialog>
+  <dialog id="words" aria-labelledby="words-title">
+    <button class="icon" data-icon="close" aria-label="Close"></button>
+    <h2 id="words-title">Write in sound</h2>
+    <form>
+      <label>Text<input id="phrase" maxlength="50" required autofocus autocomplete="off" placeholder="Wish you were here"></label>
+      <label>Position<select id="align"><option value="center">Center</option><option value="top">Top</option><option value="bottom">Bottom</option></select></label>
+      <button class="primary">Add text</button>
+    </form>
+  </dialog>
+  <script type="module" src="./darkroom.js"></script>
+</body>
+</html>

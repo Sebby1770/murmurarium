@@ -1,5 +1,9 @@
 // Small line icons and a five-digit, seven-segment frequency display.
 const paths = {
+  picture: "M3 4h18v16H3ZM3 16l5-5 4 4 3-3 6 6M14 8a1 1 0 1 1 2 0 1 1 0 1 1-2 0",
+  type: "M5 7V4h14v3M12 4v16m-4 0h8",
+  paint: "M4 16L17 3l4 4L8 20l-5 1ZM14 6l4 4M4 16l4 4",
+  erase: "M3 15l11-11 7 7-9 9H8ZM8 10l8 6M11 20h10",
   mic: "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6",
   mail: "M3 5h18v14H3ZM3 6l9 7 9-7",
   upload: "M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5",

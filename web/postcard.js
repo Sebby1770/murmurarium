@@ -37,6 +37,7 @@ for (const [i, entry] of choices.entries()) {
 }
 el("sender").value = "0";
 document.querySelector(".return").href = "./#" + new URLSearchParams(station);
+el("darkroom").hash = new URLSearchParams(station).toString();
 el("learn").onclick = () => el("about").showModal();
 el("close").onclick = () => el("about").close();
 

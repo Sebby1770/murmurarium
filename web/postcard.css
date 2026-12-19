@@ -195,3 +195,6 @@ textarea {
   .player { gap: 9px; }
   .transport { gap: 6px; }
 }
+#darkroom { display: flex; gap: 7px; align-items: center; font-size: 14px; font-weight: 600; margin-left: 13px; }
+#darkroom:hover { color: white; }
+@media(max-width: 680px) { #darkroom { display: none; } }

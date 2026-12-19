@@ -141,7 +141,9 @@ function showControls() {
   for (const range of all("input[type=range]")) showRange(range);
   el("direct").value = station.frequency.toFixed(3);
   displayFrequency(station.frequency);
-  document.querySelector(".postcard-link").href = "./postcard.html#" + new URLSearchParams(station);
+  for (const link of document.querySelectorAll(".postcard-link")) {
+    link.hash = new URLSearchParams(station).toString();
+  }
   text("noise-value", percent(station.noise));
   text("packets-value", station.packets);
   text("mix-value", percent(station.mix_amount));
@@ -372,10 +374,10 @@ el("volume").oninput = (event) => {
 // the live station, its log, or hunt progress.
 function updateDeck() {
   // Keep the receiver open while there is a tape in memory.
-  const postcards = document.querySelector(".postcard-link");
-  postcards.target = tape.length || recording ? "_blank" : "_self";
-  postcards.title = postcards.target === "_blank" ?
-    "Open audio postcards in a new tab to keep your tape" : "Send a message through sound";
+  for (const link of document.querySelectorAll(".postcard-link")) {
+    link.target = tape.length || recording ? "_blank" : "_self";
+    link.title = link.target === "_blank" ? "Open in a new tab to keep your tape" : link.textContent;
+  }
   pressed("tape-record", recording);
   el("tape-record").querySelector("span").textContent = recording ? "Stop" : "Record";
   el("tape-play").querySelector("span").textContent = playing ? "Pause" : "Play";

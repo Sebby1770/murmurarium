@@ -2,6 +2,8 @@
 
 Tune stations that should not be broadcasting yet. A phrase and a handful of dial settings generate a repeatable fictional broadcast. The website runs entirely in the browser. The Python CLI and optional HTTP API use the same station model.
 
+[Open the receiver](https://sebby1770.github.io/murmurarium/) · [Try Spectral darkroom](https://sebby1770.github.io/murmurarium/darkroom.html) · [Write a postcard](https://sebby1770.github.io/murmurarium/postcard.html)
+
 ![The radio console tuned to Garden at 7.13 MHz, showing the live trace and waterfall](docs/receiver.png)
 
 ## Run locally
@@ -15,6 +17,32 @@ PYTHONPATH=src python3 -m murmurarium --host 127.0.0.1 --port 8765
 Open [the receiver](http://127.0.0.1:8765/). With npm installed, `npm start` runs the same command.
 
 For the website alone, serve `web/` with `python3 -m http.server 8765 --bind 127.0.0.1 --directory web`. The relative asset paths also work under the [GitHub Pages project path](https://sebby1770.github.io/murmurarium/). Use HTTP or HTTPS so the browser can load ES modules.
+
+## Develop two pictures from one WAV
+
+![Spectral darkroom showing a radio tower at dusk and a second image of a ringed planet](docs/darkroom.png)
+
+Open **Darkroom** from a station. The phrase and frequency seed two landscapes. Choose **A** or **B** to isolate one, or drag the mix slider during playback. Each bright pixel makes a tone louder. Higher pixels play higher pitches. The editor measures the resulting audio to rebuild the images.
+
+1. Choose **B**, add text or draw with a brush. You can also drop a JPEG, PNG or WebP to replace the selected picture. Imported photos are cropped to fill the frame and converted to grayscale. Use Undo or Redo to revisit up to 40 edits.
+2. Choose **Save stereo WAV**. Both images travel in the sound, regardless of the monitor mix. Open that original file in another browser with **Open WAV**. A mono downmix preserves A and cancels B. Trimming, resampling or lossy compression can disrupt decoding.
+3. Choose **Save PNG** for a sixfold enlargement of the current view. **Export offline player** packs a fresh WAV and its decoder into a single HTML file. Open it offline to slide between the pictures or play a timed sweep.
+
+![Double exposure player with a draggable split between the planet and sunset, both recovered from stereo PCM](docs/double-exposure.png)
+
+The recording carries two 288 × 128 grayscale images. Orange and blue are display tints. Anyone with the file can recover both pictures. Keep the original WAV to continue editing, since the browser's history is temporary.
+
+The independent Python receiver writes two grayscale PNGs into a **new** directory.
+
+```sh
+PYTHONPATH=src python3 -m murmurarium.darkroom murmurarium-stereo.wav recovered
+```
+
+### How the stereo print works
+
+The file is 13.824 seconds of 24 kHz, 16-bit stereo PCM. Each of 288 columns spans 1,152 samples. Measure the middle 1,024 samples, skipping 64 on each edge for the crossfade. In the left channel the two signals add, and in the right they subtract. Adding the channels again isolates A. Subtracting them isolates B.
+
+Take a 1,024-point Fourier transform of each isolated signal. Bins 10 through 137 map from the bottom row to the top. Bin 4 in the sum carries a 93.75 Hz reference tone for white. Divide each magnitude by that reference, multiply by 255, round and clamp. The [browser codec](web/darkroom-codec.js) and [Python reader](src/murmurarium/darkroom.py) implement these steps independently.
 
 ## Send a station through sound
 
@@ -109,6 +137,7 @@ With Node 20+ available, parity tests run the JavaScript port against the Python
 | `web/receiver.js` | Station normalization, session validation and tape helpers |
 | `web/scope.js`, `web/instruments.js`, `web/card.js` | Scope drawing, dial, controls and QSL graphics |
 | `web/audio.js` | Monitor synthesis and WAV encoding |
+| `web/darkroom*.js`, `web/print-template.txt` | Stereo image editor, signal processing, audio monitor and offline player |
 | `web/postcard-codec.js`, `src/murmurarium/postcard.py` | M1 encoders, error correction and receivers |
 | `web/postcard-worker.js`, `web/nearby.js`, `web/pcm-input.js` | Background decoding and optional microphone input |
 | `web/postcard.js`, `web/postcard-display.js` | Postcard editor, stamp, spectrum and bit inspector |
