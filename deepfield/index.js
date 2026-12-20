@@ -259,10 +259,10 @@ function openStage(i){
   frame=document.createElement("iframe");
   frame.title=labels[i]+" · "+projects[i];
   frame.setAttribute("sandbox","allow-scripts allow-modals allow-downloads");
-  frame.srcdoc=page;
   $("deck").replaceChildren(frame);
-  document.title=labels[i]+" · "+current.name+" · Deepfield";
   scrollTo(0,0);
+  frame.srcdoc=page;
+  document.title=labels[i]+" · "+current.name+" · Deepfield";
 }
 window.addEventListener("message",event=>{
   if(!frame || event.source!==frame.contentWindow || event.data?.stage!==steps[active])return;
