@@ -1,5 +1,15 @@
 // Small line icons and a five-digit, seven-segment frequency display.
 const paths = {
+  camera: "M3 7h4l2-3h6l2 3h4v13H3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+  prev: "M15 5l-7 7 7 7",
+  next: "M9 5l7 7-7 7",
+  plus: "M5 12h14M12 5v14",
+  minus: "M5 12h14",
+  compass: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Zm-5-4-2 6-6 2 2-6z",
+  compare: "M10 5H3v14h7m4-14h7v14h-7M12 2v20",
+  phones: "M3 13v-1a9 9 0 1 1 18 0v1M3 13h4v8H5a2 2 0 0 1-2-2zM21 13h-4v8h2a2 2 0 0 0 2-2z",
+  cross: "M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM12 2v5m0 10v5M2 12h5m10 0h5",
+  auto: "M4 7a9 7 0 1 1-1 9M4 3v5h5",
   picture: "M3 4h18v16H3ZM3 16l5-5 4 4 3-3 6 6M14 8a1 1 0 1 1 2 0 1 1 0 1 1-2 0",
   type: "M5 7V4h14v3M12 4v16m-4 0h8",
   paint: "M4 16L17 3l4 4L8 20l-5 1ZM14 6l4 4M4 16l4 4",

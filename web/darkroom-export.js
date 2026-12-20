@@ -1,7 +1,8 @@
+import { asset } from "./assets.js";
 import { expose } from "./darkroom-codec.js";
 
 async function get(filename) {
-  const response = await fetch(new URL(filename, import.meta.url), {mode:"same-origin"});
+  const response = await fetch(asset(filename), {mode:"same-origin"});
   if (!response.ok) throw new Error("Missing player asset.");
   return response.text();
 }

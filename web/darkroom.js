@@ -1,9 +1,11 @@
+import { asset } from "./assets.js";
 import { WIDTH as W, HEIGHT as H } from "./darkroom-codec.js";
 import { landscape, contours, paper, luminance } from "./darkroom-art.js";
 import { createPlayer } from "./darkroom-player.js";
 import { stationFromURL } from "./receiver.js";
 import { display } from "./darkroom-palette.js";
 import { offlinePlayer } from "./darkroom-export.js";
+import { initPlanets } from "./planets.js";
 import { icon } from "./instruments.js";
 
 const el = id => document.getElementById(id);
@@ -12,7 +14,7 @@ const press = (el, on) => el.setAttribute("aria-pressed", String(on));
 const photo = el("photo"), layerButtons = all("[data-layer]");
 const station = stationFromURL(location);
 const stationName = station.frequency.toFixed(3) + " MHz · " + station.seed;
-const worker = new Worker(new URL("./darkroom-worker.js",import.meta.url), {type:"module"});
+const worker = new Worker(asset("darkroom-worker.js"), {type:"module"});
 const player = createPlayer(error);
 const past = [], future = [];
 let edit = 0, mix = 0, mono = false, variation = 0;
@@ -25,7 +27,7 @@ el("surface").append(dot);
 for (const button of all("[data-icon]")) icon(button, button.dataset.icon);
 for (const id of ["receiver","postcards"]) el(id).hash = new URLSearchParams(station).toString();
 for (const dialog of all("dialog")) dialog.querySelector(".icon").onclick = () => dialog.close();
-el("learn").onclick = () => el("about").showModal();
+el("learn").onclick = () => el(el("studio").hidden ? "flight" : "about").showModal();
 
 function error(message = "") {
   el("error").hidden = !message;
@@ -209,7 +211,7 @@ for (const [button,field] of [["open","file"],["upload","image"]]) {
 window.addEventListener("dragover",event => event.preventDefault());
 window.addEventListener("drop",event => {
   event.preventDefault();
-  if (document.querySelector("dialog[open]")) return;
+  if (el("studio").hidden || document.querySelector("dialog[open]")) return;
   const file = event.dataTransfer.files[0];
   if (file) openFile(file,/\.wav$/i.test(file.name));
 });
@@ -305,7 +307,7 @@ photo.onkeydown = event => {
   dot.style.top = (cursorY+.5)/H*100+"%";
 };
 window.addEventListener("keydown",event => {
-  if (stroke || event.altKey || event.repeat || document.querySelector("dialog[open]") ||
+  if (el("studio").hidden || stroke || event.altKey || event.repeat || document.querySelector("dialog[open]") ||
       event.target.matches("input,select,textarea")) return;
   const key = event.key.toLowerCase();
   if (event.metaKey || event.ctrlKey) {
@@ -318,3 +320,15 @@ window.addEventListener("keydown",event => {
 });
 choose(0);
 encode();
+
+initPlanets({
+  stop: () => { finish(); player.stop(); },
+  download,
+  transfer(images, title) {
+    remember();
+    layers = layers.map((layer,i) => images[i] ?? layer);
+    source = title;
+    choose(images[0] ? 0 : 1);
+    encode();
+  },
+});

@@ -1,0 +1,188 @@
+.in-orbit { background:#06090f; color:#f4f4f6; }
+.in-orbit header { background:#080b10; border-color:#ffffff19; }
+.mast { display:flex; height:76px; padding:0; gap:24px; }
+.mast nav { height:100%; gap:20px; margin:0 auto; }
+.mast nav :is(a,button), .mast #learn { display:inline-flex; justify-content:center; align-items:center; height:100%; padding:0 7px; color:#b5bac3; font:600 15px var(--font, "Space Grotesk",sans-serif); background:none; border:0; border-radius:0; text-transform:none; }
+.mast #receiver { border:0; padding:0 6px; }
+.mast nav [aria-current] { color:var(--amber); box-shadow:inset 0 -2px; }
+.mast nav :is(a,button):hover,.mast #learn:hover { color:white; background:none; }
+.mast #learn { margin-left:0; gap:6px; font-size:14px; }
+.mast #share-view { background:none; border-radius:30px; }
+.mast #share-view:hover { background:#ffffff16; }
+#observatory { position:relative; padding:0; isolation:isolate; overflow:hidden; min-height:calc(100svh - 76px); }
+#sky { width:100%; height:100%; inset:0; position:absolute; z-index:-2; }
+#observatory::before { content:""; position:absolute; inset:0; background:linear-gradient(90deg,#06090fee 0%, #06090fa8 25%,transparent 63%),linear-gradient(0deg,#06090ff0,transparent 36%); z-index:-1; }
+.orbit-body { width:min(91%,1500px); }
+.hero { display:grid; position:relative; grid-template-columns:34% 66%; align-items:center; min-height:clamp(480px,calc(100svh - 292px),880px); }
+.story { min-width:0; position:relative; z-index:1; padding:28px 0 25px; }
+.eyebrow, .features > span, .readings dt, #drag-hint, #read-view { font:500 12px/1.4 var(--mono); color:#a4acb8; letter-spacing:.09em; text-transform:uppercase; }
+.eyebrow { display:flex; gap:14px; align-items:center; color:var(--amber); }
+.eyebrow i { width:34px; height:1px; background:currentColor; opacity:.68; }
+.story h1 { font-size:clamp(75px,7.5vw,126px); line-height:1.02; letter-spacing:-.073em; margin:13px 0 20px -5px; font-weight:600; }
+#notes { color:#c3c9d0; font-size:clamp(16px,1.28vw,20px); line-height:1.55; max-width:min(415px,96%); text-wrap:pretty; }
+.readings { display:flex; align-items:center; gap:clamp(15px,2vw,38px); margin:30px 0 34px; }
+.readings dt { font-size:11px; letter-spacing:.055em; margin-bottom:6px; }
+.readings dd { white-space:nowrap; font-size:clamp(16px,1.3vw,21px); font-weight:600; letter-spacing:-.03em; }
+.observe { gap:12px; }
+.observe button { min-height:49px; padding:0 22px; border-radius:28px; font-size:16px; }
+#listen { min-width:157px; }
+#compare,.lens, #fleet button:hover { background:#101722ad; border-color:#ffffff35; }
+#compare:hover { background:#232b35; }
+.signal { margin-top:15px; display:flex; gap:10px; align-items:center; }
+.signal a { font-size:14px; color:var(--amber); font-weight:600; }
+.signal #signal-trace { width:144px; height:28px; }
+.objective { position:relative; min-width:0; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding-top:12px; }
+.telescope { position:relative; width:100%; height:clamp(400px,calc(100svh - 403px),725px); display:grid; place-items:center; }
+.telescope::before { position:absolute; content:""; inset:-20% -12%; z-index:-1; background:radial-gradient(ellipse closest-side,rgba(var(--glow),.16),transparent); pointer-events:none; }
+#globe { position:absolute; inset:0; width:100%; height:100%; cursor:grab; touch-action:none; border-radius:10px; }
+#globe:active { cursor:grabbing; }
+#read-view, #unavailable { position:absolute; background:#080b12b8; backdrop-filter:blur(10px); padding:7px 13px; border-radius:20px; color:#fff; font-size:11px; pointer-events:none; bottom:14%; }
+#unavailable { bottom:46%; font:500 13px var(--mono); }
+.lens,.zoom { display:inline-flex; justify-content:center; align-items:center; }
+.lens { position:relative; backdrop-filter:blur(18px); padding:5px; gap:6px; border:1px solid #ffffff26; border-radius:40px; }
+.lens button { color:#eff2f6; background:transparent; min-height:36px; border:0; padding:0 11px; font-size:14px; border-radius:30px; }
+.lens .icon { width:36px; padding:0; }
+.lens .icon[aria-pressed=true] { color:var(--amber); background:#ff98491c; }
+.lens button:not(:disabled):hover { background:#ffffff14; }
+.lens #home { font:500 12px var(--mono); width:46px; padding:0; }
+.zoom { position:relative; padding:0 4px; }
+.zoom::before,.zoom::after { content:""; position:absolute; width:1px; height:18px; background:#ffffff30; top:9px; }
+.zoom::before { left:0; } .zoom::after { right:0; }
+#drag-hint { text-transform:none; font:500 13px "Space Grotesk",sans-serif; letter-spacing:.01em; color:#949fab; padding:9px 0 16px; }
+.features { min-height:44px; display:flex; align-items:center; margin:28px 0 0; width:max-content; max-width:calc(100% + 18px); flex-wrap:wrap; gap:6px; }
+.features > span { margin-right:4px; }
+.features .text { white-space:nowrap; color:#c9ced7; font-size:14px; font-weight:500; min-height:34px; padding:0 10px; background:#141b23a8; border:1px solid #ffffff24; border-radius:20px; }
+.features .text svg { color:var(--amber); width:16px; height:16px; }
+.features .text[aria-pressed=true] { background:#40281b; border-color:#f09359; color:#ffb27d; }
+.planets { display:flex; align-items:center; gap:13px; padding:18px 0 8px; border-top:1px solid #ffffff26; }
+.planets > button { border-radius:50%; border-color:#ffffff29; color:#c9cdd5; }
+#fleet { flex:1; display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:clamp(3px,.7vw,13px); }
+#fleet button { min-width:0; flex-direction:column; padding:9px 0 12px; gap:4px; font-size:14px; border-radius:12px; font-weight:500; background:transparent; border-color:transparent; color:#bac1cb; }
+#fleet button[aria-pressed=true] { background:linear-gradient(135deg,#ff904720,#ff904708); border-color:#fba16780; color:#ffac74; font-weight:700; }
+#fleet .preview { width:min(98%,124px); aspect-ratio:2; background:url("./planets/previews.webp") no-repeat; background-size:800% 100%; }
+#observatory footer { margin:12px 0 16px; padding:0; color:#919aaa; font-size:12px; }
+#observatory footer a { text-decoration:underline; text-underline-offset:3px; }
+#orb-notice { z-index:4; position:fixed; bottom:25px; left:50%; transform:translateX(-50%); font-size:14px; border:1px solid #485058; padding:14px 23px; border-radius:12px; background:#141b23; max-width:94vw; box-shadow:0 3px 20px #0006; }
+#photo-dialog, #duo { width:min(94vw,560px); }
+:is(#photo-dialog,#duo) .primary { width:100%; min-height:44px; }
+#portrait,#sizes { width:100%; height:auto; border-radius:10px; background:#090c13; margin-bottom:12px; }
+#photo-dialog button:not(.icon) { flex:1; }
+#photo-dialog .actions { margin-bottom:0; }
+.pair-select { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin-bottom:12px; }
+#sizes { display:block; margin:0; }
+#comparison { color:#e3e6ec; }
+.lightbox { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 16px; border-radius:10px; background:#0c111a; }
+.lightbox h3 { font-size:11px; margin:0 0 3px; }
+#delay { font:500 clamp(22px,5vw,36px) var(--mono); letter-spacing:-.065em; color:#ffc395; }
+#distance { font-size:14px; color:#becad9; }
+#model { width:35%; max-width:140px; }
+.separation { margin-top:15px; }
+#degrees { color:var(--amber); }
+#duo .small { font-size:13px; }
+@media(max-width:1270px) {
+  .features>span { display:none; }
+}
+@media(max-width:1150px) {
+  .orbit-body { width:94%; }
+  .mast { gap:13px; }
+  .mast nav { gap:10px; }
+  .hero { grid-template-columns:38% 62%; }
+  .readings { gap:13px; }
+  .readings dt { font-size:10px; }
+  .observe button { font-size:15px; padding:0 16px; }
+  .planets { gap:7px; }
+  #fleet { gap:5px; }
+  #fleet button { font-size:13px; }
+}
+@media(max-width:935px) {
+  .mast #learn, .mast #share-view { font-size:0; gap:0; width:34px; min-height:34px; padding:0; }
+  .mast nav { gap:6px; }
+  .mast nav :is(button,a) { padding:0 5px; font-size:14px; }
+  .hero { grid-template-columns:42% 58%; min-height:450px; }
+  .story h1 { font-size:65px; }
+  .readings { gap:12px; }
+  .readings dd { font-size:15px; }
+  .readings dt { font-size:9px; }
+  #listen { min-width:138px; }
+  .telescope { height:clamp(310px,40vw,430px); }
+  .features { margin-top:14px; }
+  #fleet button { font-size:12px; }
+}
+@media(max-width:760px) {
+  .mast { flex-wrap:wrap; height:auto; padding-top:9px; gap:4px 10px; }
+  .mast .brand { margin-right:auto; font-size:20px; }
+  .brand img { width:26px; }
+  .mast nav { order:1; width:100%; justify-content:space-between; height:40px; margin:0; }
+  .mast nav :is(button,a), .mast nav #receiver { min-height:36px; font-size:14px; padding:0 4px; }
+  .mast #postcards { display:flex; margin:0; font-size:14px; }
+  #observatory::before { background:linear-gradient(0deg,#06090ff0,transparent 67%); }
+  .hero { display:flex; flex-direction:column; }
+  .story { display:contents; }
+  .world-title { display:flex; width:100%; align-items:center; justify-content:space-between; flex-direction:row-reverse; margin:21px 0 0; }
+  .eyebrow { flex-direction:column; text-align:right; gap:1px; align-items:flex-end; font-size:10px; }
+  .eyebrow i { display:none; }
+  .story h1 { font-size:clamp(44px,12.5vw,65px); margin:0; }
+  .objective { order:1; padding:0; }
+  .telescope { height:clamp(225px,65vw,365px); }
+  #globe { width:100%; }
+  #drag-hint { display:none; }
+  .narrative { order:2; width:100%; margin-top:19px; }
+  #notes { max-width:none; font-size:15px; min-height:0; }
+  .readings { margin:18px 0 20px; justify-content:space-between; }
+  .readings dd { font-size:17px; }
+  .readings dt { font-size:10px; margin-bottom:3px; }
+  .observe button { flex:1; min-height:42px; padding:0 9px; }
+  .features { width:100%; margin:12px 0; justify-content:center; gap:6px; flex-wrap:wrap; }
+  .features .text { font-size:13px; padding:0 7px; gap:5px; }
+  .features>span,.planets>button { display:none; }
+  .planets { padding:9px 0; }
+  #fleet { grid-template-columns:repeat(4, minmax(0,1fr)); gap:4px; }
+  #fleet button { padding:3px 0 7px; gap:0; }
+  #fleet .preview { width:min(98%,90px); }
+  .orbit-body { width:92%; }
+  #observatory footer { flex-direction:column; align-items:flex-start; }
+  .lens { padding:3px; gap:3px; }
+  .lens button { min-height:33px; }
+  .zoom { padding:0 3px; }
+  .zoom::before,.zoom::after { top:7px; }
+  #duo, #photo-dialog { padding:18px; }
+  .downloads { flex-wrap:wrap; }
+  #add-planet { flex:0 0 41px; font-size:0; gap:0; }
+  .signal { justify-content:center; }
+}
+@media(max-width:385px) {
+
+  .mast nav :is(button,a),.mast nav #postcards { font-size:12px; }
+  .readings dd { font-size:15px; }
+  .lens button { font-size:13px; padding:0 6px; }
+  .downloads button { font-size:12px; }
+  .downloads button svg { width:15px; }
+  #notes { font-size:14px; }
+}
+
+#globe.closeup { mask-image:linear-gradient(transparent,black 8%,black 92%,transparent),linear-gradient(90deg,transparent,black 6%,black 94%,transparent); mask-composite:intersect; }
+.tour-bar { display:flex; gap:10px; align-items:center; width:min(96%,920px); margin:0 auto; }
+#tour-name { font-size:clamp(20px,2.2vw,35px); text-align:center; min-width:5em; justify-content:center; }
+#tour-audio { margin-left:auto; }
+#tour-audio[aria-pressed=true] { color:var(--amber); }
+.immersive { overflow:hidden; }
+.immersive :is(.mast,.story,.planets,#observatory footer) { visibility:hidden; }
+.immersive #observatory { overflow:visible; }
+.immersive #sky { position:fixed; inset:0; }
+.immersive .objective { position:fixed; inset:0; z-index:3; height:100%; padding:16px 12px max(14px,env(safe-area-inset-bottom)); }
+.immersive .telescope { height:auto; flex:1; margin:10px 0; }
+.immersive .tour-bar button { border:1px solid #ffffff26; border-radius:50%; }
+@media(max-width:870px) and (min-width:761px) {
+  .mast { flex-wrap:nowrap; }
+  .mast nav { order:0; width:auto; padding-bottom:0; }
+}
+@media(max-width:760px) {
+  .mast nav { display:flex; padding-bottom:0; }
+  .mast #share-view svg, .mast #learn svg { display:block; }
+  .features { max-width:100%; }
+}
+@media(max-width:385px) {
+  .lens .icon { width:30px; }
+  .lens #home { width:40px; }
+  .tour-bar { gap:4px; width:100%; }
+}

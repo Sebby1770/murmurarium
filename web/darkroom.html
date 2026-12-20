@@ -4,28 +4,144 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101214">
-  <meta name="description" content="Hide two images in one stereo WAV. Paint with sound and recover both pictures from the audio in your browser.">
-  <title>Spectral darkroom · Murmurarium</title>
+  <meta name="description" content="Explore eight rotating planets, play their synthesized radio signals and capture two planetary portraits in one stereo WAV.">
+  <title>Planet explorer · Murmurarium</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./darkroom.css">
+  <link rel="stylesheet" href="./planets.css">
 </head>
-<body>
+<body class="in-orbit">
   <header>
     <div class="layout mast">
       <a class="brand" href="./"><img src="./favicon.svg" width="36" height="36" alt="">Murmurarium</a>
-      <a id="receiver" href="./" data-icon="back">Receiver</a>
-      <a id="postcards" href="./postcard.html" data-icon="mail">Audio postcards</a>
-      <button class="text" id="learn" aria-label="How it works" data-icon="help">How it works</button>
+      <nav aria-label="Instruments">
+        <a id="receiver" href="./">Receiver</a>
+        <button id="world-tab" aria-controls="observatory" aria-current="page">Planets</button>
+        <button id="editor-tab" aria-controls="studio">Darkroom</button>
+        <a id="postcards" href="./postcard.html">Postcards</a>
+      </nav>
+      <button class="text" id="learn" aria-label="How it works" data-icon="help">Guide</button>
+      <button id="share-view" aria-label="Copy view" data-icon="share">Copy view</button>
     </div>
   </header>
-  <main class="layout">
+  <main id="observatory">
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <div class="orbit-body layout">
+      <div class="hero">
+        <div class="story">
+          <div class="world-title" aria-live="polite">
+            <div class="eyebrow"><span id="ordinal">06 / 08</span><i></i><span id="classification">Gas giant</span></div>
+            <h1 id="name">Saturn</h1>
+          </div>
+          <div class="narrative">
+            <p id="notes" aria-live="polite"></p>
+            <dl class="readings">
+              <div><dt>Diameter</dt><dd id="diameter"></dd></div>
+              <div><dt>Year length</dt><dd id="year"></dd></div>
+              <div><dt>Mean temp.</dt><dd id="temp"></dd></div>
+            </dl>
+            <div class="actions observe">
+              <button id="listen" class="primary" data-icon="phones"><span>Play signal</span></button>
+              <button id="compare" data-icon="compare">Compare</button>
+            </div>
+            <div class="signal" hidden>
+              <canvas id="signal-trace" width="290" height="56" aria-hidden="true"></canvas>
+              <button id="sound-file" class="icon" data-icon="export" aria-label="Download signal WAV" title="Download signal WAV"></button>
+              <a id="tune-radio" href="./">Tune in ↗</a>
+            </div>
+              <div class="features">
+                <span>Explore</span>
+                <button class="text" data-icon="cross" data-point="0"><span></span></button>
+                <button class="text" data-icon="cross" data-point="1"><span></span></button>
+              </div>
+          </div>
+        </div>
+        <section class="objective" aria-label="Planet viewer">
+          <div class="tour-bar" hidden>
+            <button id="tour-previous" class="icon" data-icon="prev" aria-label="Previous planet"></button>
+            <h2 id="tour-name" aria-live="polite"></h2>
+            <button id="tour-next" class="icon" data-icon="next" aria-label="Next planet"></button>
+            <button id="tour-audio" class="icon" data-icon="phones" aria-label="Play signal" aria-pressed="false"></button>
+            <button id="exit-tour" class="icon" data-icon="close" aria-label="Exit expanded view"></button>
+          </div>
+          <div class="telescope">
+            <canvas id="globe" tabindex="0" role="img" aria-describedby="drag-hint"></canvas>
+            <div id="read-view" aria-hidden="true" hidden></div>
+            <div id="unavailable" role="status" hidden>Loading map…</div>
+          </div>
+          <div class="lens">
+            <button id="spin" class="icon" data-icon="auto" aria-label="Auto-rotate" title="Auto-rotate" aria-pressed="false"></button>
+            <div class="zoom">
+              <button id="smaller" class="icon" data-icon="minus" aria-label="Zoom out" title="Zoom out"></button>
+              <button id="home" title="Reset view" aria-label="Reset view">1.0×</button>
+              <button id="bigger" class="icon" data-icon="plus" aria-label="Zoom in" title="Zoom in"></button>
+            </div>
+            <button id="capture" data-icon="camera">Capture</button>
+            <button id="expand-view" class="icon" data-icon="expand" title="Expand view" aria-label="Expand view"></button>
+          </div>
+          <div id="drag-hint">Drag to rotate · Scroll or pinch to zoom</div>
+        </section>
+      </div>
+      <section class="planets" aria-label="Select a planet">
+        <button id="previous" data-icon="prev" class="icon" aria-label="Previous planet"></button>
+        <div id="fleet"></div>
+        <button id="following" data-icon="next" class="icon" aria-label="Next planet"></button>
+      </section>
+      <footer>
+        <span>Illustrative views · Synthesized signals</span>
+        <span><a id="facts" target="_blank" rel="noopener">NASA facts ↗</a> · Maps by <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope ↗</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)</span>
+      </footer>
+    </div>
+  </main>
+  <dialog id="flight" aria-labelledby="orb-guide">
+    <button class="icon" data-icon="close" aria-label="Close" autofocus></button>
+    <h2 id="orb-guide">Explore the Solar System</h2>
+    <p>Choose a planet or press 1–8. Drag the globe to rotate it. Select a feature for a closer look. Use the zoom readout to reset the camera. Expand the view for a roomier flight and press Escape to return. With the globe focused, use the arrow keys, +, − and Home.</p>
+    <p>Play signal turns planetary properties into music. Rotation sets the pulse, size sets the bass register and your view sets the melody. These sounds are synthesized here. Tune in opens a fictional beacon on the receiver.</p>
+    <p>Capture the current view as a PNG or send it to either darkroom channel. Compare two planets at the same scale, then encode both in a stereo WAV. Your last darkroom edit can be undone.</p>
+    <p>The globes use <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> maps under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, with simulated lighting, color and rings. Surface views, directions and rotation speeds are illustrative. Only Saturn and Uranus show rings.</p>
+    <p>Measurements use the <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/">NASA Planetary Fact Sheet</a>. Diameters are equatorial. Temperatures for giant planets refer to their atmospheres. Orbit lengths use Earth days and years.</p>
+  </dialog>
+  <dialog id="photo-dialog" aria-labelledby="capture-title">
+    <button class="icon" data-icon="close" aria-label="Close"></button>
+    <h2 id="capture-title">Capture</h2>
+    <canvas id="portrait" aria-label="Orbital portrait" width="1440" height="640"></canvas>
+    <button id="download-photo" class="primary" data-icon="export">Save PNG</button>
+    <p>Replace one image in the darkroom. The recording carries brightness only. Color comes from the display tint.</p>
+    <div class="actions">
+      <button id="send-a">Send to A</button><button id="send-b">Send to B</button>
+    </div>
+  </dialog>
+  <dialog id="duo" aria-labelledby="pair-title">
+    <button class="icon" data-icon="close" aria-label="Close"></button>
+    <h2 id="pair-title">Compare planets</h2>
+    <div class="pair-select"><select id="first" aria-label="First planet"></select><select id="second" aria-label="Second planet"></select></div>
+    <canvas id="sizes" width="960" height="344" aria-label="Planets drawn at the same equatorial scale"></canvas>
+    <p id="comparison" aria-live="polite"></p>
+    <div class="lightbox">
+      <div>
+        <h3>One-way light time</h3>
+        <strong id="delay"></strong>
+        <div id="distance"></div>
+      </div>
+      <canvas id="model" width="340" height="260" aria-label="Diagram of two circular orbits with the Sun at the center"></canvas>
+    </div>
+    <label class="separation"><span class="row">Angle at the Sun <output id="degrees" for="angle"></output></span>
+      <input id="angle" type="range" min="0" max="180" value="70">
+    </label>
+    <p class="small">Try different alignments. This model assumes circular orbits at mean solar distances. It ignores signal obstructions and does not use live positions.</p>
+    <button id="send-both" class="primary" data-icon="picture">Open both in darkroom</button>
+  </dialog>
+  <div id="orb-notice" role="status" hidden></div>
+  <main id="studio" class="layout" hidden>
     <div class="row intro">
       <div>
         <h1>Spectral darkroom</h1>
         <p>Two pictures in one stereo recording. Slide between them to hear each image.</p>
       </div>
       <div class="actions downloads">
+        <button id="add-planet" aria-label="Open planet explorer" data-icon="orbit">Planets</button>
         <button id="open" data-icon="upload">Open WAV</button>
         <button id="save" class="primary" data-icon="export" disabled>Save stereo WAV</button>
         <input type="file" id="file" accept="audio/wav,.wav" hidden>

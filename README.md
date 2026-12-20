@@ -2,7 +2,24 @@
 
 Tune stations that should not be broadcasting yet. A phrase and a handful of dial settings generate a repeatable fictional broadcast. The website runs entirely in the browser. The Python CLI and optional HTTP API use the same station model.
 
-[Open the receiver](https://sebby1770.github.io/murmurarium/) · [Try Spectral darkroom](https://sebby1770.github.io/murmurarium/darkroom.html) · [Write a postcard](https://sebby1770.github.io/murmurarium/postcard.html)
+[Open the receiver](https://sebby1770.github.io/murmurarium/) · [Explore the planets](https://sebby1770.github.io/murmurarium/darkroom.html) · [Try Spectral darkroom](https://sebby1770.github.io/murmurarium/darkroom.html?view=studio) · [Write a postcard](https://sebby1770.github.io/murmurarium/postcard.html)
+
+![Planet explorer with Saturn and its rings above the selector for all eight worlds](docs/planets.png)
+
+## Listen to eight planets
+
+1. Drag [Saturn](https://sebby1770.github.io/murmurarium/darkroom.html) to turn its rings edge-on, jump to [Jupiter’s Great Red Spot](https://sebby1770.github.io/murmurarium/darkroom.html?planet=jupiter&point=0), or explore [Earth at night](https://sebby1770.github.io/murmurarium/darkroom.html?planet=earth&point=1). Try the expand button beside **Capture**. Use 1–8 to change planets, and Escape to return. Focus the globe for arrows, +, − and Home.
+2. **Play signal** generates an eight-second loop. Planet size influences the bass, rotation period shapes the rhythm and the camera sets the melody. Move the globe and let go to hear another arrangement. Download it as WAV or choose **Tune in** to use the current coordinates as a fictional receiver seed. **Copy view** shares the camera and feature without your incoming station details.
+3. Choose **Compare** for two planets at the same diameter scale. Move the angle slider to model a radio signal’s one-way travel time. The model uses mean orbital radii and a circular orbit approximation. The diagram is schematic. **Open both in darkroom** frames each planet individually and puts one on each channel as a single undoable edit.
+4. **Capture** saves a color PNG from the current angle or replaces one channel in the editor. Switch between **Planets** and **Darkroom** freely. Save a WAV before reloading to preserve your edits.
+
+The viewer draws a sphere and an intersecting ring plane for each frame using a CPU ray caster, local textures and simulated lighting. It runs without WebGL. Viewing angles, spin speeds and colors are illustrative. The sounds are synthesized. See [map credits, data sources and reuse terms](web/planets/README.md).
+
+### Take the explorer offline
+
+Run `python3 scripts/planetarium.py` to create `dist/planetarium.html`. Open the file directly in a modern browser with import maps and module workers. It includes all eight planets, textures, the stereo editor, WAV encoder, scanner and export tools. The receiver, postcards and reference links still point to websites. To choose a different destination use `--output path/to/file.html`.
+
+## Receiver
 
 ![The radio console tuned to Garden at 7.13 MHz, showing the live trace and waterfall](docs/receiver.png)
 
@@ -22,7 +39,7 @@ For the website alone, serve `web/` with `python3 -m http.server 8765 --bind 127
 
 ![Spectral darkroom showing a radio tower at dusk and a second image of a ringed planet](docs/darkroom.png)
 
-Open **Darkroom** from a station. The phrase and frequency seed two landscapes. Choose **A** or **B** to isolate one, or drag the mix slider during playback. Each bright pixel makes a tone louder. Higher pixels play higher pitches. The editor measures the resulting audio to rebuild the images.
+From the receiver, open **Planets & darkroom**, then select **Darkroom**. The phrase and frequency seed two landscapes. Choose **A** or **B** to isolate one, or drag the mix slider during playback. Each bright pixel makes a tone louder. Higher pixels play higher pitches. The editor measures the resulting audio to rebuild the images.
 
 1. Choose **B**, add text or draw with a brush. You can also drop a JPEG, PNG or WebP to replace the selected picture. Imported photos are cropped to fill the frame and converted to grayscale. Use Undo or Redo to revisit up to 40 edits.
 2. Choose **Save stereo WAV**. Both images travel in the sound, regardless of the monitor mix. Open that original file in another browser with **Open WAV**. A mono downmix preserves A and cancels B. Trimming, resampling or lossy compression can disrupt decoding.
@@ -137,10 +154,11 @@ With Node 20+ available, parity tests run the JavaScript port against the Python
 | `web/receiver.js` | Station normalization, session validation and tape helpers |
 | `web/scope.js`, `web/instruments.js`, `web/card.js` | Scope drawing, dial, controls and QSL graphics |
 | `web/audio.js` | Monitor synthesis and WAV encoding |
+| `web/worlds.js`, `web/orbit-render.js`, `web/planet*.js` | Planet catalogue, camera, ray casting, music, comparisons and portraits |
 | `web/darkroom*.js`, `web/print-template.txt` | Stereo image editor, signal processing, audio monitor and offline player |
 | `web/postcard-codec.js`, `src/murmurarium/postcard.py` | M1 encoders, error correction and receivers |
 | `web/postcard-worker.js`, `web/nearby.js`, `web/pcm-input.js` | Background decoding and optional microphone input |
 | `web/postcard.js`, `web/postcard-display.js` | Postcard editor, stamp, spectrum and bit inspector |
 | `web/app.js` | Controls, library, recording and playback |
 
-MIT. Locally bundled Space Grotesk and IBM Plex Mono include their respective licenses in `web/fonts/`.
+Code is MIT licensed. The [Solar System Scope maps and previews](web/planets/README.md) use CC BY 4.0. Locally bundled Space Grotesk and IBM Plex Mono include their respective licenses in `web/fonts/`.

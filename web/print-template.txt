@@ -22,6 +22,7 @@ figure i { position: absolute; top: 0; height: 100%; left: var(--split); width: 
 footer,section { margin-top: 16px; }
 button { background: #fc9d62; font: 650 15px system-ui; color: #130f0a; border: none; padding: 12px 24px; border-radius: 24px; cursor: pointer; }
 input { flex: 1; min-width: 50px; accent-color: #ffac79; cursor: pointer; }
+main > p:last-child { font:12px/1.5 system-ui,sans-serif; color:#a3afc2; overflow-wrap:anywhere; }
 #hint { color: #bec6d7; line-height: 1.6; font-size: 14px; }
 section span,footer { color:#bec6d7; font-family: ui-monospace,monospace; }
 footer :first-child { color:#8be1ff; }
@@ -40,6 +41,7 @@ footer :last-child { color:#ffa369; }
   <footer><span>B / Difference</span><span>24 kHz · Stereo</span><span>A / Sum</span></footer>
   <section><button id="play">Play</button><input id="scrub" type="range" min="0" max="1" step=".001" value=".5" aria-label="Reveal the two images"><span id="clock">50% B</span></section>
   <p id="hint">Developing the pictures from the stereo WAV…</p>
+  <p>Planet maps, where used, by Solar System Scope · solarsystemscope.com/textures/ · CC BY 4.0 · creativecommons.org/licenses/by/4.0/ · projected and tinted</p>
 </main>
 <script type="module">
 /* SCANNER */

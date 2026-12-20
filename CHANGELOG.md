@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added an eight-planet explorer with interactive globes, sixteen featured views, expanded flight controls, view links, synthesized loops and receiver beacons.
+- Added true relative diameter comparisons, a light-time slider, PNG captures and single- or dual-channel transfers into the stereo editor.
+- Added a self-contained HTML build of the explorer and darkroom. Planet maps are credited to Solar System Scope under CC BY 4.0.
+
 - Added Spectral darkroom with two editable images per stereo recording, generated landscapes, drawing tools, image and text import, monitor mixing, undo and redo.
 - Added portable HTML playback, WAV and PNG exports, and a standalone Python scanner. Tests cover pixel recovery, mono cancellation, channel swaps, invalid inputs and cross-language decoding.
 - Added M1 audio postcards. The browser and Python CLI exchange short notes and tuned stations through the sound in a WAV file.
