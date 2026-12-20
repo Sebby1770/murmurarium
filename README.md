@@ -2,11 +2,39 @@
 
 Tune stations that should not be broadcasting yet. A phrase and a handful of dial settings generate a repeatable fictional broadcast. The website runs entirely in the browser. The Python CLI and optional HTTP API use the same station model.
 
-[Open the receiver](https://sebby1770.github.io/murmurarium/) · [Explore the planets](https://sebby1770.github.io/murmurarium/darkroom.html) · [Try Spectral darkroom](https://sebby1770.github.io/murmurarium/darkroom.html?view=studio) · [Write a postcard](https://sebby1770.github.io/murmurarium/postcard.html)
+[Start Deepfield](https://sebby1770.github.io/murmurarium/deepfield.html) · [Open the receiver](https://sebby1770.github.io/murmurarium/) · [Explore the planets](https://sebby1770.github.io/murmurarium/darkroom.html) · [Try Spectral darkroom](https://sebby1770.github.io/murmurarium/darkroom.html?view=studio) · [Write a postcard](https://sebby1770.github.io/murmurarium/postcard.html)
 
-![Planet explorer with Saturn and its rings above the selector for all eight worlds](docs/planets.png)
+## Deepfield
+
+[Start a mission](https://sebby1770.github.io/murmurarium/deepfield.html) or [download the complete HTML](https://github.com/Sebby1770/murmurarium/raw/refs/heads/main/web/deepfield.html). All four stages run in one browser tab. You can open the downloaded file directly without a server.
+
+![Deepfield mission control for Lyra 47 with a procedural planet and four illustrated stage controls](docs/deepfield.png)
+
+1. **Discover** · [StatLab](https://github.com/Sebby1770/statlab) fits repeating dips in a simulated 48-day campaign. Try masking the first dip to find a second candidate. Select **Tune signal** to carry the measurements and light curve into the receiver.
+2. **Listen** · Match the dashed guide to the bright sloping carrier. Drag its ends, adjust center offset and drift independently, or try **Auto-tune**. Listen to the recording and read the recovered beacon message. Select **Begin descent** after the checksum passes.
+3. **Land** · [Aether Atlas](https://github.com/Sebby1770/aether-atlas-studio) generates terrain for your target. Scan three separated sites. Choose the zone where the range rings intersect. **Create story** passes your photograph and the four mapped positions into the editor.
+4. **Publish** · [Asteria Studio](https://github.com/Sebby1770/python-fantastic-website) builds an illustrated journal from the transit data, original audio, message and landing report. Edit the text or cover art and select **Download HTML** to create a standalone reading experience. Publishing here saves a local file.
+
+![The receiver showing a measured drifting beacon, its decoded callsign and a successful signal match](docs/deepfield-radio.png)
+
+**Flight log** keeps progress locally in IndexedDB when available. Save a copy before clearing browser data or changing devices. **Download offline flight** packages the current mission and the four instruments. **Save data** exports a JSON record that **Open data** restores as a separate mission. Change an earlier result to create a branch without replacing the previous route. After landing, **Save stereo WAV** encodes two pictures for the [spectral darkroom](https://sebby1770.github.io/murmurarium/darkroom.html?view=studio).
+
+Each mission name generates the same simulated observations. Try [Vela 76](https://sebby1770.github.io/murmurarium/deepfield.html?system=Vela%2076). The radio frequency is a fictional 142 MHz base plus an audible offset. The terrain and planet art are illustrative. The waveform, spectral measurements and trilateration are computed locally.
+
+### Rebuild Deepfield
+
+The [source folder](deepfield/) contains mission state, the radio DSP, procedural artwork and templates. The default build reads the three bundled instruments from the tracked release, checks them against [the manifest](deepfield/instruments.json) and regenerates the application shell and receiver. No package installation is needed.
+
+```sh
+python3 scripts/deepfield.py --check
+python3 scripts/deepfield.py --output dist/deepfield.html
+```
+
+To refresh the integrated build from sibling checkouts, first generate each instrument using its own build instructions. In this repository run `python3 scripts/deepfield.py --refresh ..` and `python3 scripts/deepfield.py --refresh .. --check`. Commit the HTML and manifest together. See [the instrument interface](deepfield/README.md) for saved records and the receiver model.
 
 ## Listen to eight planets
+
+![Planet explorer with Saturn and its rings above the selector for all eight worlds](docs/planets.png)
 
 1. Drag [Saturn](https://sebby1770.github.io/murmurarium/darkroom.html) to turn its rings edge-on, jump to [Jupiter’s Great Red Spot](https://sebby1770.github.io/murmurarium/darkroom.html?planet=jupiter&point=0), or explore [Earth at night](https://sebby1770.github.io/murmurarium/darkroom.html?planet=earth&point=1). Try the expand button beside **Capture**. Use 1–8 to change planets, and Escape to return. Focus the globe for arrows, +, − and Home.
 2. **Play signal** generates an eight-second loop. Planet size influences the bass, rotation period shapes the rhythm and the camera sets the melody. Move the globe and let go to hear another arrangement. Download it as WAV or choose **Tune in** to use the current coordinates as a fictional receiver seed. **Copy view** shares the camera and feature without your incoming station details.

@@ -1,0 +1,309 @@
+const $=id=>document.getElementById(id);
+const {steps,labels,progress}=Mission;
+const projects=["StatLab","Murmurarium","Aether Atlas","Asteria Studio"];
+const hints=[
+  "Study a simulated light curve. Find the repeating dips and select a candidate to investigate.",
+  "A drifting transmission is crossing the receiver. Align its frequency and drift to read the message.",
+  "Fly over the surface and collect measurements to pinpoint the signal’s source.",
+  "Create a field journal from your real mission files. Edit the story, then export it as an interactive website.",
+];
+const names=["a candidate","to the beacon","at the source","your story"];
+const decoder=new TextDecoder();
+const decode=value=>decoder.decode(Uint8Array.from(atob(value),c=>c.charCodeAt(0)));
+const encode=value=>{
+  const bytes=new TextEncoder().encode(value);
+  let out="";
+  for(let i=0;i<bytes.length;i+=8192) out+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return btoa(out);
+};
+// Always serialize the pristine source, never the active DOM or another expedition.
+const original="<!doctype html>\n"+document.documentElement.outerHTML.replace(/<script type="application\/json" id="snapshot">[^<]*<\/script>/,'<script type="application/json" id="snapshot">null<\/script>');
+let current=Mission.create("Lyra 47"), id, frame, active=-1, store, timer, paintToken=0;
+const log=new Map();
+const slug=()=>current.name.replace(/[^a-z0-9-]+/gi,"-").toLowerCase();
+const notify=text=>{
+  $("toast").textContent=text;$("toast").hidden=false;
+  clearTimeout(timer);timer=setTimeout(()=>{$("toast").hidden=true;},4200);
+};
+function download(text,type,name) {
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+function newId(){return Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,11);}
+function memory(){
+  store=null;
+  $("storage").textContent="Session only · Save your flight before closing";
+}
+function save(){
+  const entry={id,mission:current,updated:Date.now()};
+  log.set(id,entry);
+  if (!store) return;
+  try{
+    const tx=store.transaction("flights","readwrite");
+    tx.objectStore("flights").put(entry);
+    tx.onabort=memory;
+  }catch{memory();}
+}
+function restore(){
+  return new Promise(resolve=>{
+    try{
+      const request=indexedDB.open("deepfield-flights",1);
+      request.onupgradeneeded=()=>request.result.createObjectStore("flights",{keyPath:"id"});
+      request.onerror=request.onblocked=()=>{memory();resolve();};
+      request.onsuccess=()=>{
+        store=request.result;
+        const read=store.transaction("flights").objectStore("flights").getAll();
+        read.onerror=()=>{memory();resolve();};
+        read.onsuccess=()=>{
+          for(const entry of read.result){
+            try {entry.mission=Mission.load(entry.mission);log.set(entry.id,entry);}catch{/* skip only unreadable entries */}
+          }
+          resolve();
+        };
+      };
+    }catch{memory();resolve();}
+  });
+}
+function recent(){return [...log.values()].sort((a,b)=>b.updated-a.updated);}
+function ledger(){
+  $("entries").replaceChildren();
+  $("import-error").textContent="";
+  for(const entry of recent()){
+    const button=document.createElement("button"), text=document.createElement("span");
+    const date=document.createElement("small"), count=document.createElement("b");
+    text.textContent=entry.mission.discover?.name||entry.mission.name;
+    const subtitle=entry.mission.publish?.title||entry.mission.land?.title||entry.mission.listen?.code;
+    date.textContent=(subtitle ? subtitle+" · " : "")+new Date(entry.updated).toLocaleString();
+    count.textContent=progress(entry.mission)+" / 4";
+    text.append(date);button.append(text,count);
+    button.classList.toggle("selected",entry.id===id);
+    button.onclick=()=>{ $("ledger").close(); setMission(entry.mission,entry.id); };
+    $("entries").append(button);
+  }
+  $("ledger").showModal();
+}
+function setMission(m,key=newId()){
+  id=key;current=m;
+  save();home();
+}
+function setName(suggest){
+  $("name").value=suggest;
+  $("newmission").showModal();
+  $("name").select();
+}
+$("make").onsubmit=event=>{
+  event.preventDefault();
+  try{
+    const m=Mission.create($("name").value);
+    $("newmission").close();
+    setMission(m);
+  }catch{$("name").value="";$("name").reportValidity();}
+};
+$("new").onclick=()=>setName(Mission.suggest());
+$("dice").onclick=()=>{$("name").value=Mission.suggest();};
+$("shuffle").onclick=()=>setName(Mission.suggest());
+$("log").onclick=ledger;
+$("help").onclick=()=>$("guide").showModal();
+$("guide-close").onclick=()=>$("guide").close();
+for (const btn of document.querySelectorAll(".close"))btn.onclick=()=>btn.closest("dialog").close();
+$("saveNotes").onclick=$("download").onclick=()=>download(JSON.stringify(current),"application/json","deepfield-"+slug()+".json");
+$("offline").onclick=$("saveflight").onclick=()=>{
+  const page=original.replace('<script type="application/json" id="snapshot">null<\/script>',
+    '<script type="application/json" id="snapshot">"'+encode(JSON.stringify(current))+'"<\/script>');
+  download(page,"text/html;charset=utf-8","deepfield-"+slug()+".html");
+};
+$("import").onclick=()=>$("file").click();
+$("file").onchange=async event=>{
+  const file=event.target.files[0];
+  event.target.value="";
+  if (!file)return;
+  try{
+    if(file.size>5000000)throw Error();
+    const record=Mission.load(JSON.parse(await file.text()));
+    $("ledger").close();setMission(record);
+    notify("Imported as a separate mission");
+  }catch{$("import-error").textContent="Choose a Deepfield flight record in JSON format, up to 5 MB.";}
+};
+function art(){
+  const canvas=$("space");
+  if(active!==-1 || !canvas.clientWidth)return;
+  const density=Math.min(1920/canvas.clientWidth,2);
+  const w=Math.round(canvas.clientWidth*density),h=Math.round(canvas.clientHeight*density);
+  const key=[w,h,current.seed].join("-");
+  if(canvas.dataset.key===key)return;
+  const token=++paintToken;
+  requestAnimationFrame(()=>{
+    if(token!==paintToken || active!==-1)return;
+    canvas.dataset.key=key;
+    canvas.width=w;canvas.height=h;
+    Cosmos.scene(canvas,current.seed);
+  });
+}
+let resizeTimer;
+new ResizeObserver(()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(art,125);}).observe($("space"));
+const cards=steps.map((stage,i)=>{
+  const route=document.createElement("button"),card=document.createElement("button");
+  route.innerHTML="<small>0"+(i+1)+"</small>"+labels[i];
+  card.className="card";
+  card.innerHTML='<canvas width="400" height="210" aria-hidden="true"></canvas><span>0'+(i+1)+' <i></i></span><strong>'+labels[i]+'</strong><small>'+projects[i]+'</small><i class="arrow" data-icon="arrow"></i>';
+  $("route").append(route);$("cards").append(card);
+  card.onclick=route.onclick=()=>openStage(i);
+  return {card,route};
+});
+function toPlane(image){
+  const c=document.createElement("canvas");
+  c.width=Stereo.WIDTH;c.height=Stereo.HEIGHT;
+  const g=c.getContext("2d");
+  g.imageSmoothingQuality="high";
+  const scale=Math.min(c.width/image.width,c.height/image.height);
+  const w=image.width*scale,h=image.height*scale;
+  g.drawImage(image,(c.width-w)/2,(c.height-h)/2,w,h);
+  const rgba=g.getImageData(0,0,c.width,c.height).data;
+  return Uint8Array.from({length:c.width*c.height},(_,i)=>
+    Math.round(rgba[4*i]*.2126+rgba[4*i+1]*.7152+rgba[4*i+2]*.0722));
+}
+$("souvenir").onclick=async()=>{
+  const key=id,images=[current.discover.image,current.land.image];
+  $("souvenir").disabled=true;
+  try{
+    const planes=await Promise.all(images.map(async url=>{
+      const image=new Image();
+      image.src=url;await image.decode();return toPlane(image);
+    }));
+    if(key===id)download(Stereo.expose(...planes),"audio/wav",slug()+"-stereo.wav");
+  }catch{notify("These photos could not be encoded.");}
+  finally{$("souvenir").disabled=false;}
+};
+function notes(){
+  $("evidence").replaceChildren();
+  $("results").hidden=!current.discover;
+  document.querySelector(".souvenir").hidden=!current.land;
+  for(const step of steps.slice(0,3)){
+    const v=current[step];
+    if(!v)continue;
+    const figure=document.createElement("figure"),image=new Image(),caption=document.createElement("figcaption");
+    image.src=v.image;image.alt=labels[steps.indexOf(step)]+" · "+current.name;
+    caption.textContent=step==="discover" ? v.name+" · "+v.period.toFixed(3)+" day period · "+(v.depth*100).toFixed(3)+"% depth" :
+      step==="listen" ? v.code+" · "+v.frequency.toFixed(6)+" MHz · "+v.message :
+      v.title+" · "+v.elevation.toFixed(0)+" m · "+v.sites.length+" positions";
+    figure.append(image,caption);
+    if(v.audio){
+      const audio=new Audio(v.audio);
+      audio.controls=true;audio.preload="metadata";figure.append(audio);
+    }
+    $("evidence").append(figure);
+  }
+}
+function home(){
+  frame=null;active=-1;
+  $("deck").replaceChildren();$("deck").hidden=true;
+  document.body.classList.remove("inflight");
+  $("overview").hidden=$("home-tools").hidden=false;
+  $("back").hidden=$("route").hidden=true;
+  const n=progress(current),title=current.discover?.name||current.name;
+  document.title=title+" · Deepfield";
+  $("target").textContent=title;
+  $("target").className=title.length>14?"xlong":title.length>8?"long":"";
+  $("state").textContent=n===4?"Mission complete":n?"Expedition in progress":"New expedition";
+  $("summary").textContent=n===4?"Your field journal “"+current.publish.title+"” is ready. Revisit the story or save this entire expedition for offline play." :
+    n ? hints[n] : "Find a planet in the flicker of a star. Tune its signal, explore the surface and tell the story of what you found.";
+  $("sector").textContent="Sector "+current.seed.toString(16).toUpperCase().padStart(8,"0").replace(/(.{4})(.{4})/,"$1 · $2");
+  $("saveflight").hidden=n===0;
+  $("shuffle").hidden=n>0;
+  $("begin").querySelector("span").textContent=n===4?"Open story studio":n?"Resume mission":"Start mission";
+  $("count").textContent="0"+n+" / 04 complete";
+  for(const [i,{card}] of cards.entries()){
+    card.classList.toggle("complete",i<n);
+    card.toggleAttribute("aria-current",i===n);
+    if(i===n)card.setAttribute("aria-current","step");
+    const badge=card.querySelector("span i");
+    badge.dataset.icon=i<n?"check":i>n?"lock":"";
+    badge.hidden=i===n;
+    const canvas=card.querySelector("canvas");
+    if(canvas.dataset.seed!==String(current.seed)){
+      Cosmos.miniature(canvas,i,current.seed);
+      canvas.dataset.seed=String(current.seed);
+    }
+    card.setAttribute("aria-label",labels[i]+" · "+projects[i]+(i<n?", complete":i>n?", preview requirements":", next stage"));
+  }
+  icons();notes();art();scrollTo(0,0);
+}
+function brief(i) {
+  const n=progress(current);
+  $("brief-title").textContent=labels[i]+" "+names[i];
+  $("brief-by").textContent="0"+(i+1)+" / "+projects[i];
+  $("brief-copy").textContent=hints[i];
+  $("requirement").textContent="Complete "+labels[i-1]+" to unlock this stage. Your next stop is "+labels[n]+".";
+  $("brief-go").textContent="Continue to "+labels[n];
+  $("brief-go").onclick=()=>{$("brief").close();openStage(n);};
+  $("brief").showModal();
+}
+function openStage(i){
+  if(i>progress(current))return brief(i);
+  if(i===active)return;
+  const stage=steps[i];
+  const source=decode($("payload-"+stage).textContent);
+  const {drafts,...rest}=current;
+  const args=Mission.messageJSON({...rest,draft:drafts[stage]??null});
+  const page=source.replace(/<head>/i,()=>'<head><script>window.deepfieldMission='+args+';<\/script>');
+  document.querySelectorAll("#evidence audio").forEach(a=>a.pause());
+  active=i;
+  document.body.classList.add("inflight");
+  $("home-tools").hidden=$("overview").hidden=true;
+  $("route").hidden=$("deck").hidden=$("back").hidden=false;
+  cards.forEach(({route},j)=>{
+    route.disabled=j>progress(current);
+    if(j===i)route.setAttribute("aria-current","step");else route.removeAttribute("aria-current");
+  });
+  frame=document.createElement("iframe");
+  frame.title=labels[i]+" · "+projects[i];
+  frame.setAttribute("sandbox","allow-scripts allow-modals allow-downloads");
+  frame.srcdoc=page;
+  $("deck").replaceChildren(frame);
+  document.title=labels[i]+" · "+current.name+" · Deepfield";
+  scrollTo(0,0);
+}
+window.addEventListener("message",event=>{
+  if(!frame || event.source!==frame.contentWindow || event.data?.stage!==steps[active])return;
+  const {type,value,stage}=event.data;
+  try{
+    if(type==="deepfield:draft"){
+      current={...current,drafts:{...current.drafts,[stage]:Mission.draft(value)}};
+      save();return;
+    }
+    if(type!=="deepfield:complete" || $("fork").open)return;
+    const next=Mission.complete(current,active,value);
+    const advance=()=>{
+      current=next;save();
+      if(active===3) home(); else openStage(active+1);
+    };
+    if(progress(current)>active+1 && !next[steps[active+1]]){
+      $("fork").showModal();
+      $("keep").onclick=()=>$("fork").close();
+      $("branch").onclick=()=>{$("fork").close();id=newId();advance();};
+    }else advance();
+  }catch(error){notify("Unable to save this stage. "+error.message);}
+});
+$("begin").onclick=()=>openStage(Math.min(progress(current),3));
+$("home").onclick=$("back").onclick=home;
+async function start(){
+  await restore();
+  try{
+    const saved=JSON.parse($("snapshot").textContent);
+    if(saved){
+      const snapshot=Mission.load(JSON.parse(decode(saved)));
+      const match=recent().find(item=>JSON.stringify(item.mission)===JSON.stringify(snapshot));
+      setMission(snapshot,match?.id);return;
+    }
+    const param=new URLSearchParams(location.search).get("system");
+    if(param){
+      const target=Mission.create(param);
+      const match=recent().find(item=>item.mission.name===target.name);
+      setMission(match?.mission||target,match?.id);return;
+    }
+  }catch{notify("Could not read the requested flight. Your other missions are safe.");}
+  const entry=recent()[0];
+  setMission(entry?.mission||current,entry?.id);
+}
+start();

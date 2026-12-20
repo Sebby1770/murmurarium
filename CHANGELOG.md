@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Connected StatLab, Murmurarium, Aether Atlas and Asteria Studio into Deepfield, a four-stage offline expedition with saved branches, data exchange and journal export.
+- Added audio synthesis, spectral measurements, pilot tracking, two-tone decoding and stereo mission souvenirs.
+
 - Added an eight-planet explorer with interactive globes, sixteen featured views, expanded flight controls, view links, synthesized loops and receiver beacons.
 - Added true relative diameter comparisons, a light-time slider, PNG captures and single- or dual-channel transfers into the stereo editor.
 - Added a self-contained HTML build of the explorer and darkroom. Planet maps are credited to Solar System Scope under CC BY 4.0.

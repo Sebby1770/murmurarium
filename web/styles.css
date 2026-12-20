@@ -445,3 +445,17 @@ code { display: block; margin: 14px 0; overflow-wrap: anywhere; line-height: 1.6
   .postcard-link .full, .mast nav .postcard-link svg { display: inline; }
   .postcard-link > span { text-transform: none; }
 }
+
+.mission-banner {
+  display:flex; align-items:center; justify-content:space-between; margin-top:24px;
+  border:1px solid #473e36; border-radius:14px; text-decoration:none; padding:24px 28px;
+  background:linear-gradient(90deg,#0c111a 42%,transparent 67%,#090d14bf),#0c111a url("./deepfield-preview.webp") 85% 46%/min(68%,890px) auto no-repeat;
+  color:#c6ccd5; font-size:15px;
+}
+.mission-banner:hover { border-color:var(--amber); }
+.mission-banner b { color:white; font-size:28px; display:block; letter-spacing:-.05em; }
+.mission-banner strong { color:#ffb984; font-size:16px; }
+@media(max-width:830px) {
+  .mission-banner { align-items:flex-start; flex-direction:column; gap:12px; padding:16px; background-size:100% 100%,cover; background-position:center,75% 50%; }
+  .mission-banner span { width:55%; font-size:13px; }
+}

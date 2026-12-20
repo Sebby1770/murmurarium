@@ -1,0 +1,14 @@
+{
+  "discover": {
+    "source": "statlab/web/deepfield.html",
+    "sha256": "7aff875459ba90063a0bef4d8c3f7057c87c553ab0bded317c8a5abcf5e67af9"
+  },
+  "land": {
+    "source": "aether-atlas-studio/docs/deepfield.html",
+    "sha256": "b013ea68e58cc78fa603f79e2b7811c53cbc127306b4a50a1122aa0fb5a89b5b"
+  },
+  "publish": {
+    "source": "python-fantastic-website/docs/deepfield.html",
+    "sha256": "f706222aab96ba97286eb41d0b5a597ae63005cac30918d5a468d53c37362f45"
+  }
+}

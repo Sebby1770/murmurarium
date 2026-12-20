@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070b12">
+<meta name="description" content="Run a simulated space expedition from telescope readings to a surface survey and publish your own interactive field journal.">
+<title>Deepfield · Mission control</title>
+<link rel="icon" href="data:,">
+<style>/* SHARED */
+/* STYLE */</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <button id="home" aria-label="Deepfield mission control">
+      <svg viewBox="0 0 48 48" aria-hidden="true" class="mark"><circle cx="24" cy="24" r="15"/><ellipse rx="24" ry="7" cx="24" cy="24" transform="rotate(-38,24,24)"/><path d="m35 3 1.7 5.3L42 10l-5.3 1.7L35 17l-1.7-5.3L28 10l5.3-1.7Z" fill="currentColor" stroke="none"/></svg>
+      <span>Deepfield</span>
+    </button>
+    <nav id="route" aria-label="Mission stages" hidden></nav>
+    <div id="home-tools">
+      <button id="new" aria-label="New mission" data-icon="plus">New mission</button>
+      <button id="log" data-icon="folder">Flight log</button>
+      <button id="help" class="square" data-icon="help" aria-label="Field guide"></button>
+    </div>
+    <button id="back" aria-label="Mission control" data-icon="back" hidden>Mission control</button>
+  </div>
+</header>
+<main id="overview">
+  <section class="vista">
+    <canvas id="space" width="1800" height="824" aria-label="An illustrated planet and moon from this simulated system"></canvas>
+    <div class="wrap">
+      <div class="intro">
+        <div class="kicker"><span class="led"></span><span id="state">New expedition</span></div>
+        <h1 id="target"></h1>
+        <p id="summary"></p>
+        <div class="actions">
+          <button class="primary" id="begin"><span>Start mission</span><i data-icon="arrow"></i></button>
+          <button id="shuffle" class="square" data-icon="random" title="Try another system" aria-label="Try another system"></button>
+          <button id="saveflight" data-icon="download" title="Save an offline copy of this expedition" hidden>Save flight</button>
+        </div>
+      </div>
+      <div class="sector"><i data-icon="cross"></i><span id="sector"></span></div>
+    </div>
+  </section>
+  <section class="wrap sequence">
+    <div class="row"><h2>Mission stages</h2><span class="counter" id="count"></span></div>
+    <div class="cards" id="cards"></div>
+    <div id="results" hidden>
+      <div class="row"><h2>Field notes</h2><button id="saveNotes" data-icon="download">Save data</button></div>
+      <div id="evidence"></div>
+      <div class="souvenir" hidden>
+        <div><h3>Two pictures in one recording</h3>
+        <p>Save your transit and landing images as sound. Open the stereo WAV in <a href="https://sebby1770.github.io/murmurarium/darkroom.html?view=studio" target="_blank" rel="noopener">Spectral darkroom ↗</a> to recover both pictures.</p></div>
+        <button id="souvenir" data-icon="radio">Save stereo WAV</button>
+      </div>
+    </div>
+    <footer><span id="storage" role="status">Progress stays on this device</span><span>Simulated observations · Fictional worlds</span></footer>
+  </section>
+</main>
+<main id="deck" hidden></main>
+<dialog id="guide">
+  <button class="square close" data-icon="close" aria-label="Close"></button>
+  <span class="kicker">Deepfield / Field guide</span>
+  <h2>One mission, four instruments</h2>
+  <p>Start with a name. It seeds a repeatable simulated sky. Find a dimming star, tune the radio beacon, triangulate its source and turn your survey into a story.</p>
+  <ol>
+    <li><b>StatLab</b> measures repeating dips in brightness. Pick one of two candidates.</li>
+    <li><b>Murmurarium</b> turns your target into a coded audio transmission. Align its carrier and drift.</li>
+    <li><b>Aether Atlas</b> creates a new landscape for the expedition. Take readings to locate the source.</li>
+    <li><b>Asteria Studio</b> combines the actual charts, sounds and terrain you collected into an editable website.</li>
+  </ol>
+  <p>The worlds, radio messages and observations are synthetic. The plots and audio are computed in your browser. Changing an earlier result starts a separate branch of your mission.</p>
+  <p><b>Save flight</b> downloads a playable offline copy with your progress. <b>Save data</b> makes a smaller JSON file for import into the flight log. Your story is a separate HTML download.</p>
+  <button id="guide-close" class="primary">Got it</button>
+</dialog>
+<dialog id="newmission">
+  <button class="square close" data-icon="close" aria-label="Close"></button>
+  <div class="kicker">Expedition planner</div>
+  <h2>New mission</h2>
+  <p>Give the system a name. The same name recreates the same sky.</p>
+  <form id="make">
+    <label for="name">System name</label>
+    <div class="row"><input maxlength="30" required id="name" autocomplete="off" placeholder="Lyra 47"><button id="dice" type="button" class="square" aria-label="Suggest a name" data-icon="random"></button></div>
+    <button class="primary">Create mission <i data-icon="arrow"></i></button>
+  </form>
+</dialog>
+<dialog id="ledger">
+  <button class="square close" data-icon="close" aria-label="Close"></button>
+  <span class="kicker">Saved on this device</span>
+  <h2>Flight log</h2>
+  <div id="entries"></div>
+  <div class="row">
+    <button id="import" data-icon="upload">Open data</button>
+    <button id="download" data-icon="download">Save data</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </div>
+  <button id="offline" class="primary">Download offline flight <i data-icon="download"></i></button>
+  <p id="import-error" role="status"></p>
+</dialog>
+<dialog id="brief">
+  <button class="square close" data-icon="close" aria-label="Close"></button>
+  <span class="kicker" id="brief-by"></span>
+  <h2 id="brief-title"></h2>
+  <p id="brief-copy"></p>
+  <p id="requirement"></p>
+  <button id="brief-go" class="primary"></button>
+</dialog>
+<dialog id="fork">
+  <button class="square close" data-icon="close" aria-label="Close"></button>
+  <h2>Take a different route?</h2>
+  <p>This choice changes the data for later stages. Keep your previous expedition in the flight log and start a new branch from here.</p>
+  <div class="actions"><button id="keep">Go back</button><button class="primary" id="branch">New branch</button></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script type="application/json" id="snapshot">null</script>
+<!-- MODULES -->
+<script>/* MODEL */
+/* ICONS */
+/* ART */
+/* STEREO */
+/* CODE */</script>
+</body>
+</html>

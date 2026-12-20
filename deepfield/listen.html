@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Listen · Deepfield</title>
+<style>/* SHARED */
+/* STYLE */</style>
+</head>
+<body>
+<main>
+  <section class="instrument">
+    <div id="horizon">
+      <canvas id="sky" width="1320" height="400" aria-hidden="true"></canvas>
+      <div class="receiver">
+        <div class="kicker"><span class="led"></span> <span id="lock">Searching</span></div>
+        <div id="mhz"><span id="freq"></span> <small>MHz</small></div>
+        <div class="mono">Murmurarium · Array 02</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="row readout">
+        <h2>Signal drift</h2>
+        <span class="mono">Offset above 142 MHz</span>
+      </div>
+      <div id="plot">
+        <canvas id="signal" width="1320" height="520" aria-label="Measured frequency over time. Drag the dashed tuning line onto the bright signal."></canvas>
+        <span id="needle" hidden></span>
+      </div>
+      <div class="row playback">
+        <button id="play" class="square" aria-label="Play transmission" data-icon="play"></button>
+        <input type="range" id="scrub" min="0" max="1024" step="1" value="0" aria-label="Playback position">
+        <output id="clock" for="scrub">0.00 s</output>
+        <a class="button" id="audio" download="deepfield-transmission.wav" data-icon="download">WAV</a>
+      </div>
+    </div>
+  </section>
+  <section class="settings">
+    <div class="kicker">Incoming transmission</div>
+    <h1 id="target"></h1>
+    <p>Match the dashed line to the bright carrier. Drag its ends or adjust the two sliders to recover the message.</p>
+    <div class="tools">
+      <label for="offset" class="row">Center offset <output id="pitch"></output></label>
+      <input type="range" id="offset" min="950" max="2350" step="5" value="1550">
+      <label for="slope" class="row">Drift rate <output id="drift"></output></label>
+      <input type="range" id="slope" min="-75" max="75" step="1" value="0">
+      <div class="row"><button id="auto" data-icon="tune">Auto-tune</button><button id="reset">Reset</button></div>
+    </div>
+    <div id="decoded" aria-live="polite">
+      <div class="row"><span id="call" class="mono">Signal match</span><span id="score"></span></div>
+      <div id="meter"><i></i></div>
+      <strong id="note"></strong>
+    </div>
+    <button id="land" class="primary" disabled>Begin descent <i data-icon="arrow"></i></button>
+    <div class="row more"><button id="guide">How it works</button><a id="chart" download="deepfield-spectrum.jpg">Save chart ↓</a></div>
+  </section>
+</main>
+<dialog id="explain">
+  <h2>Decoding a beacon</h2>
+  <p>This 10.24-second simulation contains a drifting tone and two data frequencies. Their pitch is 100 Hz above or below the carrier. One carries a 1, the other a 0.</p>
+  <p>The chart measures 256 slices of the recording. The receiver reads one bit per slice and verifies the final byte against a checksum. Auto-tune fits a straight line to peaks in the audio.</p>
+  <p>The 142 MHz base is fictional. The WAV contains the audible offsets, with musical notes based on your planet’s measured period. The beacon code and picture travel into your story.</p>
+  <button class="primary" id="got">Got it</button>
+</dialog>
+<script>/* MODEL */
+/* ICONS */
+/* ART */
+/* CODE */</script>
+</body>
+</html>
