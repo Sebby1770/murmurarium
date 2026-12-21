@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added The lost fleet, a six-system Deepfield expedition with a rotating star chart, optional spectroscopy, first contact, rover exploration and a scored film.
+- Measured a five-note call directly from each simulated recording. Added a playable receiver, three musical replies and stereo duets.
+- Added The Choir, a multivoice sequencer with stereo export. Answer all six worlds to unlock Homecoming, a steerable fleet and a station generated from the voyage.
+- Added offline campaign backups, preserved earlier drafts when branching and kept support for original v1 flights.
+
 - Connected StatLab, Murmurarium, Aether Atlas and Asteria Studio into Deepfield, a four-stage offline expedition with saved branches, data exchange and journal export.
 - Added audio synthesis, spectral measurements, pilot tracking, two-tone decoding and stereo mission souvenirs.
 

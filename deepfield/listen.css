@@ -60,3 +60,49 @@ dialog p{font-size:15px;margin:16px 0}
   .settings{padding:21px}.settings h1{margin:7px 0 10px}.tools{margin:14px 0}.tools input{margin:0 0 7px}.tools label{font-size:14px}
   .more{margin-top:7px}#land{margin-top:14px}
 }
+
+#contact{margin-top:16px;background:#183543;color:#97efff;border:1px solid #6fd7e470;min-height:48px}
+#contact:hover{background:#215069}
+#contact:not([hidden])+#land{margin-top:9px}
+#reply{padding:0;width:min(94%,980px);max-height:94dvh;background:#0c1421;box-shadow:0 20px 80px #03070d99}
+#reply::backdrop{backdrop-filter:blur(10px)}
+.dialog-bar{padding:12px 19px 12px 28px;border-bottom:1px solid var(--line)}
+.dialog-bar .kicker{color:#89eaff;letter-spacing:.08em;overflow-wrap:anywhere}
+#dismiss{background:transparent;border:0;flex-shrink:0}
+.exchange{display:grid;grid-template-columns:1fr 1.1fr}
+.scope{background:radial-gradient(ellipse at center,#11263b,#070e19 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:26px 0}
+#call-ring{width:100%;aspect-ratio:1}
+.scope button{font-size:14px}
+#assist[aria-pressed=true]{color:var(--sun);border-color:currentColor}
+.response{padding:36px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.response h2{font-size:clamp(30px,4vw,52px);font-weight:500}
+.response p{font-size:16px}
+#sequence{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:10px 0 5px}
+#sequence span{background:#070c14;color:#bbdbeb;border:1px solid var(--line);border-radius:10px;font:18px var(--mono);padding:16px 0;text-align:center}
+#sequence span.matched{color:#9fffd6;background:#173430;border-color:#9fffd65c}
+#sequence span.next{border-color:var(--sun)}
+#sequence span.live{background:#a5f2fc;color:#101a25}
+#step-status{color:#9bd0dd;min-height:44px;font-size:14px;padding:7px 0}
+#keys{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+#keys button{padding:0;min-height:77px;background:linear-gradient(#223750,#152339);border-bottom:4px solid #426384;font-size:18px;flex-direction:column;gap:1px}
+#keys button small{font:11px var(--mono);color:var(--dim)}
+#keys button:is(:hover,:active,.hint){border-color:var(--sun);color:var(--sun)}
+#responses{display:grid;gap:8px}
+#responses button{justify-content:flex-start;flex-wrap:wrap;white-space:normal;text-align:left;gap:2px 12px;padding:10px 13px;min-height:56px}
+#responses button b{min-width:50px;color:#a1edff}
+#responses button span{color:#bbccdc;font-size:14px;font-weight:400}
+#answered p{font-size:19px;color:#fff}
+#answered .row>*{font-size:14px;flex:1;padding-inline:7px}
+#continue{margin-top:12px;width:100%}
+@media(max-width:760px){
+  .exchange{display:block}.scope{padding:0 0 10px}
+  .dialog-bar{padding:6px 13px}.dialog-bar .kicker{font-size:10px}
+  #reply{width:96%}#call-ring{width:clamp(136px,25dvh,212px)}
+  .scope button{min-height:36px;font-size:13px;padding-inline:10px}
+  .response{padding:18px}.response p{font-size:14px;margin:9px 0}
+  #sequence span{padding:10px 0;font-size:16px}
+  #keys button{min-height:55px;font-size:16px}
+  #step-status{font-size:13px;min-height:36px}
+  #responses button{min-height:44px;font-size:14px;padding:7px 10px}
+  #responses button span{font-size:13px}
+}

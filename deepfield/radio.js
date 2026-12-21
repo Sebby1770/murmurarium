@@ -23,6 +23,7 @@ const Beacon=(()=>{
     // Low notes provide a musical interpretation of the measured orbital period.
     const bass=69+Math.round(d.period*9)%47;
     const notes=[0,7,12,14,15,7,10,12].map(n=>2*bass*2**(n/12));
+    const call=Choir.motif(m).map(n=>Choir.frequencies[n]);
     for(let i=0;i<frames;i++){
       const bit=bytes[i>>3]>>(7-i%8)&1;
       const hz=pitch+drift*center(i);
@@ -33,8 +34,10 @@ const Beacon=(()=>{
         const noise=(rand()+rand()+rand()-1.5)*.128;
         const age=t%.64;
         const envelope=Math.min(1,age*30,(.64-age)*30)*Math.exp(-age*4);
+        const slot=Math.floor(i/16),pulse=slot%2 && slot<10;
+        const key=pulse?call[(slot-1)/2]:notes[slot%8];
         const pad=.17*Math.sin(tau*bass*t)+.11*Math.sin(tau*1.5*bass*t)+
-          .16*envelope*Math.sin(tau*notes[Math.floor(t/.64)%8]*age);
+          (pulse?.21:.16)*envelope*Math.sin(tau*key*age);
         const chirp=.034*Math.sin(tau*(2380*t-68*t*t+4*Math.sin(t*3)));
         const fade=Math.min(1,k/128,(pcm.length-1-k)/128);
         pcm[k]=fade*(pad+noise+chirp+.142*Math.sin(carrier)+.091*Math.sin(tone));
@@ -51,6 +54,19 @@ const Beacon=(()=>{
       q=p;p=a;
     }
     return Math.sqrt(Math.max(0,p*p+q*q-coeff*p*q))*4/size;
+  }
+  // Read the five low notes independently of the mission seed and the text.
+  function melody(pcm) {
+    return Array.from({length:5},(_,j)=>{
+      const powers=Choir.frequencies.map(hz=>{
+        let sum=0;
+        for(let k=0;k<10;k++)sum+=amplitude(pcm,16+j*32+k,hz)**2;
+        return sum;
+      });
+      const peak=Math.max(...powers);
+      if(!(peak>.04))throw Error("Missing note");
+      return powers.indexOf(peak);
+    });
   }
   function analyze(pcm) {
     const values=new Float32Array(rows*frames);
@@ -99,5 +115,5 @@ const Beacon=(()=>{
     for(let i=0;i<b.length;i+=8192)data+=String.fromCharCode(...b.subarray(i,i+8192));
     return "data:audio/wav;base64,"+btoa(data);
   }
-  return {simulate,analyze,receive,wav,length,period,frames,rows,min,max,bin,limit};
+  return {simulate,analyze,melody,receive,wav,length,period,frames,rows,min,max,bin,limit};
 })();

@@ -51,15 +51,47 @@
       <div id="meter"><i></i></div>
       <strong id="note"></strong>
     </div>
+    <button id="contact" data-icon="radio" hidden>Answer beacon</button>
     <button id="land" class="primary" disabled>Begin descent <i data-icon="arrow"></i></button>
-    <div class="row more"><button id="guide">How it works</button><a id="chart" download="deepfield-spectrum.jpg">Save chart ↓</a></div>
+    <div class="row more"><button id="guide">How it works</button><button id="chart">Save chart ↓</button></div>
   </section>
 </main>
+<dialog id="reply" aria-labelledby="reply-title">
+  <div class="dialog-bar row">
+    <div class="kicker"><span class="led"></span><span id="source"></span></div>
+    <button id="dismiss" class="square" data-icon="close" aria-label="Close receiver"></button>
+  </div>
+  <div class="exchange">
+    <div class="scope">
+      <canvas id="call-ring" width="780" height="780" aria-hidden="true"></canvas>
+      <div class="row">
+        <button id="hear" data-icon="play">Hear call</button>
+        <button id="assist" aria-pressed="false">Show notes</button>
+      </div>
+    </div>
+    <div class="response">
+      <h2 id="reply-title">First contact</h2>
+      <p id="context"></p>
+      <div id="sequence" aria-label="Five notes"></div>
+      <div id="step-status" role="status"></div>
+      <div id="keys" aria-label="Play notes"></div>
+      <div id="responses" hidden></div>
+      <div id="answered" hidden>
+        <div class="kicker" id="receipt"></div>
+        <p id="answer"></p>
+        <div class="row"><a id="duet" class="button" data-icon="download" download="first-contact.wav">Duet WAV</a>
+          <button id="again">Change reply</button></div>
+        <button id="continue" class="primary">Begin descent <i data-icon="arrow"></i></button>
+      </div>
+    </div>
+  </div>
+</dialog>
 <dialog id="explain">
   <h2>Decoding a beacon</h2>
   <p>This 10.24-second simulation contains a drifting tone and two data frequencies. Their pitch is 100 Hz above or below the carrier. One carries a 1, the other a 0.</p>
   <p>The chart measures 256 slices of the recording. The receiver reads one bit per slice and verifies the final byte against a checksum. Auto-tune fits a straight line to peaks in the audio.</p>
   <p>The 142 MHz base is fictional. The WAV contains the audible offsets, with musical notes based on your planet’s measured period. The beacon code and picture travel into your story.</p>
+  <p>After locking the carrier, choose Answer beacon. Five notes below the plot are measured from the same WAV. Match them by ear or use Show notes. Your atmospheric target changes this call. The reply shapes your surface expedition and adds a voice to the star chart.</p>
   <button class="primary" id="got">Got it</button>
 </dialog>
 <script>/* MODEL */

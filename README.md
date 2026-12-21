@@ -10,12 +10,26 @@ Tune stations that should not be broadcasting yet. A phrase and a handful of dia
 
 ![Deepfield mission control for Lyra 47 with a procedural planet and four illustrated stage controls](docs/deepfield.png)
 
-1. **Discover** · [StatLab](https://github.com/Sebby1770/statlab) fits repeating dips in a simulated 48-day campaign. Try masking the first dip to find a second candidate. Select **Tune signal** to carry the measurements and light curve into the receiver.
-2. **Listen** · Match the dashed guide to the bright sloping carrier. Drag its ends, adjust center offset and drift independently, or try **Auto-tune**. Listen to the recording and read the recovered beacon message. Select **Begin descent** after the checksum passes.
-3. **Land** · [Aether Atlas](https://github.com/Sebby1770/aether-atlas-studio) generates terrain for your target. Scan three separated sites. Choose the zone where the range rings intersect. **Create story** passes your photograph and the four mapped positions into the editor.
-4. **Publish** · [Asteria Studio](https://github.com/Sebby1770/python-fantastic-website) builds an illustrated journal from the transit data, original audio, message and landing report. Edit the text or cover art and select **Download HTML** to create a standalone reading experience. Publishing here saves a local file.
+### The lost fleet
 
-![The receiver showing a measured drifting beacon, its decoded callsign and a successful signal match](docs/deepfield-radio.png)
+Six stations remember a ship that vanished. [Open the star chart](https://sebby1770.github.io/murmurarium/deepfield.html?view=chart) and select a system to visit. Drag the galaxy to turn it. Begin with Lyra 47 to follow the original route, or enter a name for a separate expedition.
+
+![The star chart and six answered calls](docs/deepfield-chart.png)
+
+1. **Discover** · [StatLab](https://github.com/Sebby1770/statlab) fits repeating dips in 48 simulated days. Mask the first candidate to see the second. In **Scan atmosphere**, select CO₂ and compare a short exposure with an hour. **Tune signal** sends your measurements to the receiver.
+2. **Listen** · Drag the line onto the carrier or use **Auto-tune**. Open **Answer beacon** and match five notes by ear, by keyboard or with **Show notes**. Greet drops an octave, Trace plays backwards and Echo mirrors the scale. Pick a reply and select **Begin descent** to add this voice to your flight log.
+3. **Land** · [Aether Atlas](https://github.com/Sebby1770/aether-atlas-studio) turns three range measurements into a landing puzzle. Land where the rings meet and **Deploy rover**. Scan six specimens, then play the beacon at the transmitter. Save the fieldbook before leaving to keep all your photos. The last photo travels with your survey.
+4. **Publish** · [Asteria Studio](https://github.com/Sebby1770/python-fantastic-website) builds an illustrated journal. Edit the story, then **Play film** to choose a cut, sound, palette and framing. Save a standalone player or export WebM in a browser with the required encoders. **Download HTML** saves your journal locally and completes the flight.
+
+![First contact with five playable notes extracted from the beacon](docs/deepfield-contact.png)
+
+### Bring the fleet home
+
+[The Choir](https://sebby1770.github.io/murmurarium/deepfield.html?view=choir) mixes up to six calls as a stereo performance. Try the preview before your first contact. Once you have recordings, mix voices in the flight log, change the tempo and save a WAV. Gas detections add a glass tone. Sample coordinates set the pitch and stereo position of high notes. Three voices bring in a bass arpeggio.
+
+Answer a beacon and begin descent in each of the six charted systems to unlock **Homecoming**. Steer the ships with the pointer or arrow keys, change formation, save a PNG or tune a new station derived from your replies. Following the station link opens the main receiver online.
+
+After two charted systems answer, **Flight log → Save campaign** packages the latest answered flight in each charted system, including drafts. Keep this file for a different device. A single **Save flight** includes just the selected branch.
 
 **Flight log** keeps progress locally in IndexedDB when available. Save a copy before clearing browser data or changing devices. **Download offline flight** packages the current mission and the four instruments. **Save data** exports a JSON record that **Open data** restores as a separate mission. Change an earlier result to create a branch without replacing the previous route. After landing, **Save stereo WAV** encodes two pictures for the [spectral darkroom](https://sebby1770.github.io/murmurarium/darkroom.html?view=studio).
 

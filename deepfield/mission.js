@@ -35,19 +35,42 @@ const Mission = (() => {
     }
     return v;
   }
+  function choice(value,options) {
+    if(!options.includes(value))throw Error("Unknown selection");
+    return value;
+  }
+  const molecules=["H2O","CO2","CH4","O2","NH3","CO"];
+  function spectrum(v) {
+    if(!Array.isArray(v.gases)||v.gases.length>6||new Set(v.gases).size!==v.gases.length)
+      throw Error("Invalid spectrum");
+    return {gases:v.gases.map(g=>choice(g,molecules)),target:choice(v.target,molecules),
+      exposure:num(v.exposure,1,10000),confidence:num(v.confidence,0,1)};
+  }
+  function contact(v) {
+    if(!Array.isArray(v.notes)||v.notes.length!==5||!v.notes.every(Number.isInteger))
+      throw Error("Invalid melody");
+    return {notes:v.notes.map(n=>num(n,0,7)),reply:choice(v.reply,["greet","trace","echo"]),answer:text(v.answer,200)};
+  }
+  function samples(v) {
+    if(!Array.isArray(v)||v.length>8) throw Error("Invalid sample collection");
+    return v.map(s=>({name:text(s.name,80),x:num(s.x,0,1),y:num(s.y,0,1),detail:text(s.detail,200)}));
+  }
   function clean(step,v) {
     if (step==="discover") {
       if (![0,1].includes(v.index)) throw Error("Select a candidate");
       return {index:v.index,name:text(v.name,86),period:num(v.period,.00001,10000),
         depth:num(v.depth,0,1),duration:num(v.duration,0,10000),
-        holdout:v.holdout===null ? null : num(v.holdout,-1,1),repeats:num(v.repeats,0,10000),image:file(v.image)};
+        holdout:v.holdout===null ? null : num(v.holdout,-1,1),repeats:num(v.repeats,0,10000),image:file(v.image),
+        ...(v.spectrum!=null && {spectrum:spectrum(v.spectrum)})};
     }
     if (step==="listen") return {frequency:num(v.frequency,0,1e6),code:text(v.code,30),
-      message:text(v.message,500),image:file(v.image),audio:file(v.audio,true)};
+      message:text(v.message,500),image:file(v.image),audio:file(v.audio,true),
+      ...(v.contact!=null && {contact:contact(v.contact)})};
     if (step==="land") {
       if (!Array.isArray(v.sites) || !v.sites.length || v.sites.length>24) throw Error("Invalid survey");
       const sites=v.sites.map(s=>({name:text(s.name),x:num(s.x,0,1),y:num(s.y,0,1)}));
-      return {title:text(v.title),elevation:num(v.elevation,-1e6,1e6),sites,image:file(v.image)};
+      return {title:text(v.title),elevation:num(v.elevation,-1e6,1e6),sites,image:file(v.image),
+        ...(v.samples!=null && {samples:samples(v.samples)})};
     }
     if (step==="publish") return {title:text(v.title,240)};
     throw Error("Unknown stage");

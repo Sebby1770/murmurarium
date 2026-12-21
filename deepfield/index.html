@@ -36,6 +36,7 @@
         <p id="summary"></p>
         <div class="actions">
           <button class="primary" id="begin"><span>Start mission</span><i data-icon="arrow"></i></button>
+          <button id="map-open" data-icon="stars">Star chart</button>
           <button id="shuffle" class="square" data-icon="random" title="Try another system" aria-label="Try another system"></button>
           <button id="saveflight" data-icon="download" title="Save an offline copy of this expedition" hidden>Save flight</button>
         </div>
@@ -59,18 +60,87 @@
   </section>
 </main>
 <main id="deck" hidden></main>
+<dialog id="atlas" aria-label="Deepfield star chart and music studio">
+  <div class="navigator">
+    <button id="map-tab" data-icon="stars" aria-pressed="true">Star chart</button>
+    <button id="mix-tab" data-icon="radio" aria-pressed="false">The Choir</button>
+    <button id="fleet-tab" data-icon="orbit" aria-pressed="false" hidden>Homecoming</button>
+    <button class="square close" data-icon="close" aria-label="Close"></button>
+  </div>
+  <div id="galaxy-panel">
+    <div class="galaxy-main">
+      <div class="kicker" id="reach"></div>
+      <h2>The lost fleet</h2>
+      <p>Follow the six transmissions. Each holds a piece of the same song.</p>
+      <div id="map">
+        <canvas id="spiral" aria-hidden="true"></canvas>
+        <div id="systems" role="group" aria-label="Choose a star"></div>
+      </div>
+      <div class="legend">
+        <span>Unheard</span><span>Answered</span>
+        <button id="rotate" class="square" aria-label="Rotate chart" title="Rotate chart" data-icon="rotate"></button>
+      </div>
+    </div>
+    <div class="destination">
+      <canvas id="world" width="590" height="360" aria-hidden="true"></canvas>
+      <div class="kicker" id="chapter"></div>
+      <h2 id="planet"></h2>
+      <p id="dispatch"></p>
+      <div id="route-status" class="mono"></div>
+      <button id="travel" class="primary"><span></span><i data-icon="arrow"></i></button>
+      <button id="to-fleet" data-icon="orbit" hidden>Play finale</button>
+      <button id="to-mix" data-icon="radio">Mix transmissions</button>
+    </div>
+  </div>
+  <div id="mix-panel" hidden>
+    <div class="mix-main">
+      <div class="kicker" id="mix-label"></div>
+      <h2>The Choir</h2>
+      <p id="mix-guide"></p>
+      <canvas id="score" width="1460" height="650" aria-label="Score of the selected melodies. Each color represents a different transmission."></canvas>
+      <audio id="concert" controls preload="metadata" aria-label="Listen to the selected transmissions"></audio>
+    </div>
+    <div class="mixer">
+      <div class="row"><h3>Voices</h3><span class="mono" id="voices"></span></div>
+      <div id="tracks"></div>
+      <label for="tempo" class="row">Tempo <output id="speed"></output></label>
+      <input type="range" id="tempo" min="48" max="144" step="2" value="86">
+      <p id="mix-state" role="status"></p>
+      <a id="recording" class="button primary" download="deepfield-choir.wav" data-icon="download">Save stereo WAV</a>
+      <button id="to-map" data-icon="stars">Find another voice</button>
+    </div>
+  </div>
+  <div id="fleet-panel" hidden>
+    <div class="final-scene">
+      <canvas id="fleet" width="1800" height="820" tabindex="0" aria-label="Six ships return to Lyra. Drag or use the arrow keys to steer the formation."></canvas>
+      <div class="epilogue">
+        <div class="kicker">The lost fleet / 07</div>
+        <h2>Homecoming</h2>
+        <p id="transcript"></p>
+      </div>
+    </div>
+    <div class="final-tools">
+      <audio controls id="final-score" aria-label="Homecoming, six voices"></audio>
+      <button id="formation" data-icon="stars">Formation</button>
+      <button id="print-fleet" data-icon="download">Save frame</button>
+      <a id="station" class="button" target="_blank" rel="noopener" data-icon="radio">Tune station ↗</a>
+    </div>
+    <p id="steering">Play your six calls together. Drag or use the arrow keys to steer. The station opens Murmurarium online with a frequency and phrase derived from your replies.</p>
+  </div>
+</dialog>
 <dialog id="guide">
   <button class="square close" data-icon="close" aria-label="Close"></button>
   <span class="kicker">Deepfield / Field guide</span>
   <h2>One mission, four instruments</h2>
   <p>Start with a name. It seeds a repeatable simulated sky. Find a dimming star, tune the radio beacon, triangulate its source and turn your survey into a story.</p>
   <ol>
-    <li><b>StatLab</b> measures repeating dips in brightness. Pick one of two candidates.</li>
-    <li><b>Murmurarium</b> turns your target into a coded audio transmission. Align its carrier and drift.</li>
-    <li><b>Aether Atlas</b> creates a new landscape for the expedition. Take readings to locate the source.</li>
-    <li><b>Asteria Studio</b> combines the actual charts, sounds and terrain you collected into an editable website.</li>
+    <li><b>StatLab</b> measures repeating dips in brightness. Pick a planet and scan its atmosphere.</li>
+    <li><b>Murmurarium</b> turns your target into a coded audio transmission. Tune the carrier, then choose Answer beacon to play its five notes back.</li>
+    <li><b>Aether Atlas</b> generates terrain. Take readings to locate the source, land and deploy a rover to collect samples.</li>
+    <li><b>Asteria Studio</b> turns your charts, sounds and terrain into an editable website and film.</li>
   </ol>
-  <p>The worlds, radio messages and observations are synthetic. The plots and audio are computed in your browser. Changing an earlier result starts a separate branch of your mission.</p>
+  <p>Visit the six systems on the <b>Star chart</b>. Answer a call and begin descent to record a voice. Open <b>The Choir</b> to combine voices. Three add a musical layer. Answer all six to fly the fleet home.</p>
+  <p>All worlds and observations are synthetic. Changing a result offers to branch your flight if later stages are complete.</p>
   <p><b>Save flight</b> downloads a playable offline copy with your progress. <b>Save data</b> makes a smaller JSON file for import into the flight log. Your story is a separate HTML download.</p>
   <button id="guide-close" class="primary">Got it</button>
 </dialog>
@@ -96,6 +166,10 @@
     <input type="file" id="file" accept=".json,application/json" hidden>
   </div>
   <button id="offline" class="primary">Download offline flight <i data-icon="download"></i></button>
+  <div id="campaign-save" hidden>
+    <button id="archive" data-icon="download">Save campaign</button>
+    <p id="included"></p>
+  </div>
   <p id="import-error" role="status"></p>
 </dialog>
 <dialog id="brief">

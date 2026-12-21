@@ -118,8 +118,12 @@ function plate(){
   out.width=1080;out.height=648;
   draw(out,true);return out.toDataURL("image/jpeg",.91);
 }
+const call=Beacon.melody(pcm);
+const response=m.draft?.reply ?? m.listen?.contact?.reply;
+let contact=typeof response==="string"&&Object.hasOwn(Choir.modes,response)?Choir.contact(m,call,response):null;
+let matched=contact?5:Number.isInteger(m.draft?.matched)?limit(m.draft.matched,0,5):0;
 function draft(){
-  parent.postMessage({type:"deepfield:draft",stage:"listen",value:{pitch,drift}},"*");
+  parent.postMessage({type:"deepfield:draft",stage:"listen",value:{pitch,drift,matched,reply:contact?.reply||""}},"*");
 }
 function update(save=true){
   pitch=offset.valueAsNumber;drift=slope.valueAsNumber;
@@ -134,6 +138,7 @@ function update(save=true){
   $("note").textContent=reading.ok?reading.message:reading.strength>.3?"Almost aligned. Fine-tune the slope.":"Align the traces to decode";
   $("call").textContent=reading.ok?reading.code+" / Verified":"Signal match";
   $("land").disabled=!reading.ok;
+  $("contact").hidden=!reading.ok;
   draw(canvas);
   if(save)draft();
 }
@@ -185,15 +190,163 @@ $("scrub").oninput=()=>{audio.currentTime=$("scrub").valueAsNumber/100;cancelAni
 $("play").onclick=()=>{if(audio.paused)audio.play().catch(()=>{$("clock").textContent="Use WAV";});else audio.pause();};
 $("guide").onclick=()=>$("explain").showModal();
 $("got").onclick=()=>$("explain").close();
-$("chart").onclick=()=>{$("chart").href=plate();};
+$("chart").onclick=()=>{
+  const a=document.createElement("a");a.href=plate();a.download="deepfield-spectrum.jpg";a.click();
+};
 $("land").onclick=()=>{
   if(!reading.ok)return;
   audio.pause();
   const value={frequency:142+pitch/1e6,code:reading.code,message:reading.message,image:plate(),audio:audio.src};
+  if(contact)value.contact=contact;
   parent.postMessage({type:"deepfield:complete",stage:"listen",value},"*");
 };
 if(Number.isFinite(m.draft?.pitch)&&Number.isFinite(m.draft?.drift)){
   offset.value=m.draft.pitch;slope.value=m.draft.drift;
+}else if(m.listen){
+  offset.value=Math.round((m.listen.frequency-142)*1e6);slope.value=spectrum.drift;
 }
 icons();horizon();heatmap();update(false);resize();
 new ResizeObserver(resize).observe(canvas);
+
+// Visual and audible input both use the melody measured in the audio samples.
+const pads=[],slots=[],player=new Audio(),reduced=matchMedia("(prefers-reduced-motion: reduce)");
+let assist=false,live=-1,playing,duetURL,pulseFrame,duet,activeNote;
+player.volume=.65;
+function display(step,note){
+  live=step;
+  activeNote=note;
+  const sequence=note?.voice?Choir.respond(call,contact.reply):call;
+  slots.forEach((el,i)=>{
+    el.classList.toggle("live",i===step);
+    el.classList.toggle("matched",i<matched);
+    el.classList.toggle("next",i===matched);
+    const pitchName=Choir.names[sequence[i]];
+    const label=note?.scale===.5?pitchName.slice(0,-1)+(Number(pitchName.at(-1))-1):pitchName;
+    el.textContent=i<matched || assist?label:"·";
+  });
+  pads.forEach((key,i)=>key.classList.toggle("hint",assist && call[matched]===i));
+}
+function ring(t){
+  const g=$("call-ring").getContext("2d");
+  g.clearRect(0,0,780,780);
+  g.save();g.translate(390,390);
+  const key=activeNote?.note??call[Math.min(4,matched)];
+  const spin=reduced.matches?0:t*.65;
+  g.globalCompositeOperation="lighter";
+  for(let j=0;j<64;j++){
+    const k=j/64;
+    g.strokeStyle=contact?"rgba(255,148,82,.16)":"rgba(87,201,255,.17)";
+    g.lineWidth=1.55;g.beginPath();
+    for(let i=0;i<=420;i++){
+      const a=i*Math.PI/210;
+      const r=217+45*k+34*Math.sin((key+3)*a+spin+2*k)+
+        30*Math.cos(5*a-2.7*k-spin)+16*Math.sin(13*a+spin+k*9);
+      g.lineTo(r*Math.cos(a),r*Math.sin(a));
+    }
+    g.stroke();
+  }
+  g.globalCompositeOperation="source-over";
+  for(let i=0;i<120;i++){
+    const a=i*Math.PI/60,r=i%10===0?364:355;
+    g.strokeStyle="#9dd5ff99";g.lineWidth=1;
+    g.beginPath();g.moveTo(Math.cos(a)*350,Math.sin(a)*350);g.lineTo(Math.cos(a)*r,Math.sin(a)*r);g.stroke();
+  }
+  g.font="500 68px Space, sans-serif";g.textAlign="center";g.fillStyle="#effeff";
+  g.fillText(contact?"LINK":(live>=0?live+1:matched)+" / 5",0,9);
+  g.font="500 22px Plex, monospace";g.fillStyle=contact?"#ffba83":"#8ee9fc";
+  g.fillText(activeNote?.voice?"OUTGOING":live>=0?"INCOMING":contact?"RECEIVED":"MATCHED",0,57);
+  g.restore();
+}
+function animateRing(){
+  if(!$("reply").open)return;
+  const t=player.currentTime;
+  if(!player.paused){
+    const note=duet.events.find(event=>t>=event.t&&t<event.t+event.highlight);
+    if(activeNote!==note)display(note?.slot??-1,note);
+  }
+  ring(t);
+  if(!player.paused)pulseFrame=requestAnimationFrame(animateRing);
+}
+function stopCall(){
+  cancelAnimationFrame(pulseFrame);player.pause();
+  display(-1);ring(0);
+  $("hear").lastChild.textContent=contact?"Hear duet":"Hear call";
+}
+function playCall(){
+  if(playing)URL.revokeObjectURL(playing);
+  duet=Choir.phrase(call,contact?.reply);
+  playing=URL.createObjectURL(new Blob([Choir.render(duet)],{type:"audio/wav"}));
+  player.src=playing;
+  $("hear").lastChild.textContent="Stop";
+  player.play().then(animateRing).catch(()=>{stopCall();$("step-status").textContent="Audio unavailable. Use Show notes to play visually.";});
+}
+player.onended=stopCall;
+$("hear").onclick=()=>player.paused?playCall():stopCall();
+function prepare(){
+  $("keys").hidden=$("assist").hidden=matched===5;
+  $("responses").hidden=matched!==5 || !!contact;
+  $("answered").hidden=!contact;
+  $("context").textContent=contact?"Your five notes came back with a message.":matched===5?
+    "Choose a reply. The pattern you send will shape your surface survey.":
+    "Match the five notes in order. Use the pads or keys 1–8. Show notes reveals the melody.";
+  $("step-status").textContent=matched===5?"":(matched?"Good. Keep going.":"Listen for the opening note.");
+  $("step-status").hidden=matched===5;
+  $("hear").lastChild.textContent=contact?"Hear duet":"Hear call";
+  $("contact").lastChild.textContent=contact?"Review contact":"Answer beacon";
+  if(contact){
+    $("receipt").textContent=Choir.modes[contact.reply][0]+" / Reply received";
+    $("answer").textContent=contact.answer;
+    if(duetURL)URL.revokeObjectURL(duetURL);
+    duetURL=URL.createObjectURL(new Blob([Choir.render(Choir.phrase(call,contact.reply))],{type:"audio/wav"}));
+    $("duet").href=duetURL;
+  }
+  display(-1);ring(0);
+}
+for(let i=0;i<5;i++){
+  const el=document.createElement("span");slots.push(el);$("sequence").append(el);
+}
+Choir.names.forEach((name,i)=>{
+  const key=document.createElement("button"),index=document.createElement("small");
+  key.textContent=name;index.textContent=i+1;key.append(index);
+  const src=URL.createObjectURL(new Blob([Choir.render(Choir.phrase([i]))],{type:"audio/wav"}));
+  const sound=new Audio(src);sound.volume=.6;
+  key.onclick=()=>{
+    if(matched===5)return;
+    stopCall();sound.currentTime=0;sound.play().catch(()=>{});
+    if(call[matched]===i){
+      matched++;draft();prepare();
+      if(matched===5)$("responses").firstElementChild.focus();
+    }else $("step-status").textContent="Try a "+(i<call[matched]?"higher":"lower")+" note for position "+(matched+1)+".";
+  };
+  pads.push(key);$("keys").append(key);
+});
+for(const [mode,[name,desc]] of Object.entries(Choir.modes)){
+  const button=document.createElement("button"),label=document.createElement("b"),text=document.createElement("span");
+  label.textContent=name;text.textContent=desc;button.append(label,text);button.dataset.reply=mode;
+  button.onclick=()=>{
+    stopCall();contact=Choir.contact(m,call,mode);draft();prepare();playCall();
+    $("continue").focus({preventScroll:true});
+  };
+  $("responses").append(button);
+}
+$("reply").onkeydown=e=>{
+  if(!e.repeat && matched<5 && /^[1-8]$/.test(e.key) && !(e.ctrlKey||e.metaKey||e.altKey))pads[Number(e.key)-1].click();
+};
+$("assist").onclick=()=>{
+  assist=!assist;$("assist").setAttribute("aria-pressed",String(assist));
+  $("assist").textContent=assist?"Hide notes":"Show notes";display(live);
+};
+$("again").onclick=()=>{
+  stopCall();contact=null;draft();prepare();$("responses").firstElementChild.focus();
+};
+$("contact").onclick=()=>{
+  if(!reading.ok)return;
+  audio.pause();
+  $("source").textContent=reading.code+" / "+m.discover.name+(m.discover.spectrum?" / "+m.discover.spectrum.target:"");
+  prepare();$("reply").showModal();
+  if(!matched)playCall();
+};
+$("dismiss").onclick=()=>$("reply").close();
+$("reply").onclose=stopCall;
+$("continue").onclick=()=>{stopCall();$("land").click();};
+if(contact)$("contact").lastChild.textContent="Review contact";

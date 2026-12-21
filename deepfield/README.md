@@ -20,7 +20,17 @@ parent.postMessage({type:"deepfield:complete",stage:"listen",value:result}, "*")
 | land | Site title, elevation in meters, normalized site coordinates and surface JPEG |
 | publish | Journal title after HTML export |
 
-Unfinished stages are null. A compact `drafts` object stores editing state keyed by stage. See [mission.js](mission.js) for limits and validation. A changed upstream result clears later stages on the new branch. An identical replay keeps later stages. Exported flights include only one branch and no browser history.
+Unfinished stages are null. A compact `drafts` object stores editing state keyed by stage. See [mission.js](mission.js) for limits and validation. A changed upstream result clears later stages on the new branch. An identical replay keeps later stages. During an earlier-stage replay with completed downstream stages, edits stay temporary until submission so the old branch retains its draft.
+
+The new measurements are optional. Files from the first release load without them.
+
+| Field | Contents |
+| --- | --- |
+| `discover.spectrum` | Detected `gases`, selected `target`, exposure in seconds and a 0–1 confidence score. Gas keys are H2O, CO2, CH4, O2, NH3 and CO. |
+| `listen.contact` | Five integer `notes` from 0 to 7, a `reply` of greet, trace or echo, and the fictional `answer`. The pads are numbered 1 to 8. |
+| `land.samples` | Up to eight objects with name, detail and normalized x and y coordinates. The rover currently records seven. |
+
+The ordinary offline flight and JSON export contain a single branch. The separate campaign HTML carries a validated list of answered chart systems under `campaign`, one record per system, with at most six records. Opening it imports these flights into the local log. No photographs beyond those included in the flight records are stored.
 
 ## Receiver
 
@@ -29,6 +39,12 @@ Unfinished stages are null. A compact `drafts` object stores editing state keyed
 The spectrogram evaluates Hann-windowed Goertzel power at 25 Hz intervals. Auto-tune interpolates each pilot peak and estimates a straight line by least squares. The decoder measures energy at the chosen carrier and side frequencies, assembles bytes and checks signal quality and the checksum. The checksum detects accidental errors. All data and messages are fictional. A separate stereo export uses Murmurarium’s image codec for the discovery and survey photographs.
 
 ## Build inputs
+
+The five low tones occupy alternating 640 ms slots starting at 0.64 s. The receiver sums energy in the first ten 40 ms windows per slot across eight pitches in an A major pentatonic scale. It measures the actual PCM independently of the system seed. The atmospheric target selects the call, and orbital data shapes the accompanying radio signal.
+
+[choir.js](choir.js) generates the reply and quantizes the selected melodies into an eight-bar arrangement. The mixer renders 16 kHz, 16-bit stereo in a worker where supported. The ship engines in [fleet.js](fleet.js) follow the same event list as the finale soundtrack.
+
+### Bundled instruments
 
 The generated HTML includes the exact bytes of the three standalone partner files, base64-encoded for safe inclusion. The manifest records their source paths and digests. Keep a copy of the tracked `web/deepfield.html` to rebuild from one checkout. A fresh rebuild without the tracked bundle requires the three sibling repositories. The integration check compares each partner document with the corresponding payload.
 

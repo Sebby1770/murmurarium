@@ -3,9 +3,9 @@ const {steps,labels,progress}=Mission;
 const projects=["StatLab","Murmurarium","Aether Atlas","Asteria Studio"];
 const hints=[
   "Study a simulated light curve. Find the repeating dips and select a candidate to investigate.",
-  "A drifting transmission is crossing the receiver. Align its frequency and drift to read the message.",
-  "Fly over the surface and collect measurements to pinpoint the signal’s source.",
-  "Create a field journal from your real mission files. Edit the story, then export it as an interactive website.",
+  "Tune the drifting signal and answer the five notes hidden in the recording.",
+  "Pinpoint the beacon from orbit. Land beside it and send a rover out to collect samples.",
+  "Edit your field journal and turn your expedition into a film with its own soundtrack.",
 ];
 const names=["a candidate","to the beacon","at the source","your story"];
 const decoder=new TextDecoder();
@@ -20,6 +20,7 @@ const encode=value=>{
 const original="<!doctype html>\n"+document.documentElement.outerHTML.replace(/<script type="application\/json" id="snapshot">[^<]*<\/script>/,'<script type="application/json" id="snapshot">null<\/script>');
 let current=Mission.create("Lyra 47"), id, frame, active=-1, store, timer, paintToken=0;
 const log=new Map();
+let revision;
 const slug=()=>current.name.replace(/[^a-z0-9-]+/gi,"-").toLowerCase();
 const notify=text=>{
   $("toast").textContent=text;$("toast").hidden=false;
@@ -67,6 +68,9 @@ function restore(){
 }
 function recent(){return [...log.values()].sort((a,b)=>b.updated-a.updated);}
 function ledger(){
+  const campaign=chapters();
+  $("campaign-save").hidden=campaign.length<2;
+  $("included").textContent="One playable HTML with all "+campaign.length+" answered systems, including drafts. Only the most recently used answered flight per system is included.";
   $("entries").replaceChildren();
   $("import-error").textContent="";
   for(const entry of recent()){
@@ -108,11 +112,13 @@ $("help").onclick=()=>$("guide").showModal();
 $("guide-close").onclick=()=>$("guide").close();
 for (const btn of document.querySelectorAll(".close"))btn.onclick=()=>btn.closest("dialog").close();
 $("saveNotes").onclick=$("download").onclick=()=>download(JSON.stringify(current),"application/json","deepfield-"+slug()+".json");
-$("offline").onclick=$("saveflight").onclick=()=>{
+function packageFlight(data,name){
   const page=original.replace('<script type="application/json" id="snapshot">null<\/script>',
-    '<script type="application/json" id="snapshot">"'+encode(JSON.stringify(current))+'"<\/script>');
-  download(page,"text/html;charset=utf-8","deepfield-"+slug()+".html");
-};
+    '<script type="application/json" id="snapshot">"'+encode(JSON.stringify(data))+'"<\/script>');
+  download(page,"text/html;charset=utf-8","deepfield-"+name+".html");
+}
+$("offline").onclick=$("saveflight").onclick=()=>packageFlight(current,slug());
+$("archive").onclick=()=>packageFlight({campaign:chapters()},"lost-fleet");
 $("import").onclick=()=>$("file").click();
 $("file").onchange=async event=>{
   const file=event.target.files[0];
@@ -187,6 +193,12 @@ function notes(){
     caption.textContent=step==="discover" ? v.name+" · "+v.period.toFixed(3)+" day period · "+(v.depth*100).toFixed(3)+"% depth" :
       step==="listen" ? v.code+" · "+v.frequency.toFixed(6)+" MHz · "+v.message :
       v.title+" · "+v.elevation.toFixed(0)+" m · "+v.sites.length+" positions";
+    const detail=step==="discover" && v.spectrum ? v.spectrum.target+" scan · "+v.spectrum.exposure+" s · "+(v.spectrum.gases.join(", ")||"No detections") :
+      step==="listen" && v.contact ? Choir.modes[v.contact.reply][0]+" · “"+v.contact.answer+"”" :
+      step==="land" && v.samples?.length ? v.samples.map(s=>s.name).join(" · ") : "";
+    if(detail){
+      const extra=document.createElement("div");extra.textContent=detail;caption.append(extra);
+    }
     figure.append(image,caption);
     if(v.audio){
       const audio=new Audio(v.audio);
@@ -207,7 +219,7 @@ function home(){
   $("target").className=title.length>14?"xlong":title.length>8?"long":"";
   $("state").textContent=n===4?"Mission complete":n?"Expedition in progress":"New expedition";
   $("summary").textContent=n===4?"Your field journal “"+current.publish.title+"” is ready. Revisit the story or save this entire expedition for offline play." :
-    n ? hints[n] : "Find a planet in the flicker of a star. Tune its signal, explore the surface and tell the story of what you found.";
+    n ? hints[n] : "Find a planet in the flicker of a star. Answer its call, drive across the surface and make a film of your journey.";
   $("sector").textContent="Sector "+current.seed.toString(16).toUpperCase().padStart(8,"0").replace(/(.{4})(.{4})/,"$1 · $2");
   $("saveflight").hidden=n===0;
   $("shuffle").hidden=n>0;
@@ -242,6 +254,7 @@ function brief(i) {
 function openStage(i){
   if(i>progress(current))return brief(i);
   if(i===active)return;
+  revision=undefined;
   const stage=steps[i];
   const source=decode($("payload-"+stage).textContent);
   const {drafts,...rest}=current;
@@ -269,11 +282,15 @@ window.addEventListener("message",event=>{
   const {type,value,stage}=event.data;
   try{
     if(type==="deepfield:draft"){
-      current={...current,drafts:{...current.drafts,[stage]:Mission.draft(value)}};
+      const pending=Mission.draft(value);
+      // A replay of an earlier stage must not replace the old branch's draft.
+      if(progress(current)>active+1){revision=pending;return;}
+      current={...current,drafts:{...current.drafts,[stage]:pending}};
       save();return;
     }
     if(type!=="deepfield:complete" || $("fork").open)return;
     const next=Mission.complete(current,active,value);
+    if(revision!==undefined)next.drafts[stage]=revision;
     const advance=()=>{
       current=next;save();
       if(active===3) home(); else openStage(active+1);
@@ -292,9 +309,17 @@ async function start(){
   try{
     const saved=JSON.parse($("snapshot").textContent);
     if(saved){
-      const snapshot=Mission.load(JSON.parse(decode(saved)));
-      const match=recent().find(item=>JSON.stringify(item.mission)===JSON.stringify(snapshot));
-      setMission(snapshot,match?.id);return;
+      const data=JSON.parse(decode(saved));
+      const bundle=data.campaign!=null;
+      const records=bundle?Choir.restoreCampaign(data.campaign):[Mission.load(data)];
+      for(const snapshot of records){
+        const json=JSON.stringify(snapshot);
+        const match=recent().find(item=>item.mission.seed===snapshot.seed && JSON.stringify(item.mission)===json);
+        current=snapshot;id=match?.id||newId();save();
+      }
+      home();
+      if(bundle)openChart(false);
+      return;
     }
     const param=new URLSearchParams(location.search).get("system");
     if(param){
@@ -306,4 +331,7 @@ async function start(){
   const entry=recent()[0];
   setMission(entry?.mission||current,entry?.id);
 }
-start();
+start().then(()=>{
+  const view=new URLSearchParams(location.search).get("view");
+  if(view==="chart"||view==="choir")openChart(view==="choir");
+});

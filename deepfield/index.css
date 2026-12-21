@@ -136,3 +136,13 @@ iframe{display:block;width:100%;height:100%;border:none}
 .souvenir a{color:var(--blue)}
 .souvenir button{color:var(--sun)}
 @media(max-width:660px){.souvenir{display:grid;gap:16px}.souvenir p{font-size:14px}}
+
+@media(min-width:801px) and (max-width:1060px){
+  .card{min-width:0;aspect-ratio:auto;min-height:165px}
+}
+@media(max-width:365px){
+  .bar{gap:5px;width:94%}
+  #home-tools{gap:5px}
+  #home .mark{width:27px}
+  #log{gap:5px;padding-inline:7px}
+}

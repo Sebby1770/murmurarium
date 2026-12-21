@@ -32,10 +32,12 @@ def render(name, modules=""):
                             ("MONO", "ibm-plex-mono-latin-500-normal.woff2")]:
         font = "data:font/woff2;base64," + b64((ROOT / "web/fonts" / filename).read_bytes())
         shared = shared.replace("FONT_" + ident, font)
-    contents = {"SHARED": shared, "STYLE": read(name+".css"), "MODEL": read("mission.js"),
+    contents = {"SHARED": shared, "STYLE": read(name+".css"), "MODEL": read("mission.js")+read("choir.js"),
                 "ICONS": read("icons.js"), "ART": read("cosmos.js") if name=="index" else read("radio.js"),
                 "CODE": read(name+".js")}
     if name == "index":
+        contents["STYLE"] += read("chart.css")
+        contents["CODE"] += read("chart.js") + read("fleet.js")
         codec = (ROOT / "web/darkroom-codec.js").read_text(encoding="utf8")
         contents["STEREO"] = "const Stereo=(()=>{\n" + codec.replace("export ", "") + "\nreturn {expose, WIDTH, HEIGHT};})();"
     page = read(name+".html").replace("<!-- MODULES -->", modules)
