@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#070b12">
-<meta name="description" content="Run a simulated space expedition from telescope readings to a surface survey and publish your own interactive field journal.">
+<meta name="description" content="Discover a moon, pilot a ship through its rings, build an outpost and curate a walkable exhibition. An offline space adventure.">
 <title>Deepfield · Mission control</title>
 <link rel="icon" href="data:,">
 <style>/* SHARED */
@@ -19,8 +19,9 @@
     </button>
     <nav id="route" aria-label="Mission stages" hidden></nav>
     <div id="home-tools">
+      <button id="map-open" data-icon="stars" aria-label="Star chart">Star chart</button>
       <button id="new" aria-label="New mission" data-icon="plus">New mission</button>
-      <button id="log" data-icon="folder">Flight log</button>
+      <button id="log" aria-label="Flight log" data-icon="folder">Flight log</button>
       <button id="help" class="square" data-icon="help" aria-label="Field guide"></button>
     </div>
     <button id="back" aria-label="Mission control" data-icon="back" hidden>Mission control</button>
@@ -35,11 +36,12 @@
         <h1 id="target"></h1>
         <p id="summary"></p>
         <div class="actions">
-          <button class="primary" id="begin"><span>Start mission</span><i data-icon="arrow"></i></button>
-          <button id="map-open" data-icon="stars">Star chart</button>
+          <button class="primary" id="fly" data-icon="orbit"><span>Fly now</span></button>
+          <button id="begin"><span>Start mission</span><i data-icon="arrow"></i></button>
           <button id="shuffle" class="square" data-icon="random" title="Try another system" aria-label="Try another system"></button>
           <button id="saveflight" data-icon="download" title="Save an offline copy of this expedition" hidden>Save flight</button>
         </div>
+        <div id="flight-hint">Fly now prepares your telescope and radio automatically.</div>
       </div>
       <div class="sector"><i data-icon="cross"></i><span id="sector"></span></div>
     </div>
@@ -60,6 +62,7 @@
   </section>
 </main>
 <main id="deck" hidden></main>
+<!-- FLIGHT -->
 <dialog id="atlas" aria-label="Deepfield star chart and music studio">
   <div class="navigator">
     <button id="map-tab" data-icon="stars" aria-pressed="true">Star chart</button>
@@ -88,6 +91,7 @@
       <p id="dispatch"></p>
       <div id="route-status" class="mono"></div>
       <button id="travel" class="primary"><span></span><i data-icon="arrow"></i></button>
+      <button id="map-flight"><i data-icon="orbit"></i><span>Fly to the moon</span></button>
       <button id="to-fleet" data-icon="orbit" hidden>Play finale</button>
       <button id="to-mix" data-icon="radio">Mix transmissions</button>
     </div>
@@ -122,6 +126,7 @@
     <div class="final-tools">
       <audio controls id="final-score" aria-label="Homecoming, six voices"></audio>
       <button id="formation" data-icon="stars">Formation</button>
+      <button id="fleet-moon" data-icon="orbit">Fly to moon</button>
       <button id="print-fleet" data-icon="download">Save frame</button>
       <a id="station" class="button" target="_blank" rel="noopener" data-icon="radio">Tune station ↗</a>
     </div>
@@ -132,15 +137,15 @@
   <button class="square close" data-icon="close" aria-label="Close"></button>
   <span class="kicker">Deepfield / Field guide</span>
   <h2>One mission, four instruments</h2>
-  <p>Start with a name. It seeds a repeatable simulated sky. Find a dimming star, tune the radio beacon, triangulate its source and turn your survey into a story.</p>
+  <p><b>Fly now</b> fits a moon orbit and tunes the beacon automatically on a fresh flight. To make your own discoveries, choose <b>Start mission</b>. Your system name seeds a repeatable simulated sky.</p>
   <ol>
-    <li><b>StatLab</b> measures repeating dips in brightness. Pick a planet and scan its atmosphere.</li>
-    <li><b>Murmurarium</b> turns your target into a coded audio transmission. Tune the carrier, then choose Answer beacon to play its five notes back.</li>
-    <li><b>Aether Atlas</b> generates terrain. Take readings to locate the source, land and deploy a rover to collect samples.</li>
-    <li><b>Asteria Studio</b> turns your charts, sounds and terrain into an editable website and film.</li>
+    <li><b>StatLab</b> measures repeating dips in brightness. Scan the atmosphere or fit a moon orbit and choose your approach window.</li>
+    <li><b>Murmurarium</b> turns your target into a coded audio transmission. Tune it and answer its melody. A moon solution lets you pilot the approach.</li>
+    <li><b>Aether Atlas</b> generates terrain. Find the landing zone, drive a rover and build a working outpost.</li>
+    <li><b>Asteria Studio</b> turns your expedition into an editable journal, film and walkable exhibition.</li>
   </ol>
   <p>Visit the six systems on the <b>Star chart</b>. Answer a call and begin descent to record a voice. Open <b>The Choir</b> to combine voices. Three add a musical layer. Answer all six to fly the fleet home.</p>
-  <p>All worlds and observations are synthetic. Changing a result offers to branch your flight if later stages are complete.</p>
+  <p>All worlds and observations are synthetic. Changing a result offers to branch your flight if you have saved work in a later stage.</p>
   <p><b>Save flight</b> downloads a playable offline copy with your progress. <b>Save data</b> makes a smaller JSON file for import into the flight log. Your story is a separate HTML download.</p>
   <button id="guide-close" class="primary">Got it</button>
 </dialog>

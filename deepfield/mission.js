@@ -55,22 +55,54 @@ const Mission = (() => {
     if(!Array.isArray(v)||v.length>8) throw Error("Invalid sample collection");
     return v.map(s=>({name:text(s.name,80),x:num(s.x,0,1),y:num(s.y,0,1),detail:text(s.detail,200)}));
   }
+  function flag(v){
+    if(typeof v!=="boolean")throw Error("Expected a boolean");
+    return v;
+  }
+  function integer(v,max){
+    if(!Number.isInteger(v))throw Error("Expected a count");
+    return num(v,0,max);
+  }
+  function moon(v){
+    return {name:text(v.name,64),period:num(v.period,.01,100),phase:num(v.phase,0,1),
+      radius:num(v.radius,.01,.7),confidence:num(v.confidence,0,1),window:num(v.window,0,1000)};
+  }
+  function flight(v){
+    const track=v.track;
+    if(track!=null&&(!Array.isArray(track)||track.length<2||track.length>180))throw Error("Invalid track length");
+    return {destination:text(v.destination,64),time:num(v.time,0,3600),fuel:num(v.fuel,0,100),
+      beacons:integer(v.beacons,3),assisted:flag(v.assisted),
+      ...(track!=null&&{track:track.map(p=>{
+        if(!Array.isArray(p)||p.length!==3)throw Error("Invalid waypoint");
+        return [num(p[0],-157,157),num(p[1],-99,99),num(p[2],0,3000)];
+      })})};
+  }
+  function outpost(v){
+    const types=["hub","solar","battery","habitat","greenhouse","drill","relay"];
+    if(!Array.isArray(v.modules)||!v.modules.length||v.modules.length>36)throw Error("Invalid station plan");
+    const modules=v.modules.map(m=>({type:choice(m.type,types),x:num(m.x,0,1),y:num(m.y,0,1)}));
+    return {name:text(v.name,64),modules,crew:integer(v.crew,10000),power:num(v.power,-10000,10000),
+      days:num(v.days,0,10000),stable:flag(v.stable)};
+  }
   function clean(step,v) {
     if (step==="discover") {
       if (![0,1].includes(v.index)) throw Error("Select a candidate");
       return {index:v.index,name:text(v.name,86),period:num(v.period,.00001,10000),
         depth:num(v.depth,0,1),duration:num(v.duration,0,10000),
         holdout:v.holdout===null ? null : num(v.holdout,-1,1),repeats:num(v.repeats,0,10000),image:file(v.image),
-        ...(v.spectrum!=null && {spectrum:spectrum(v.spectrum)})};
+        ...(v.spectrum!=null && {spectrum:spectrum(v.spectrum)}),
+        ...(v.moon!=null && {moon:moon(v.moon)})};
     }
     if (step==="listen") return {frequency:num(v.frequency,0,1e6),code:text(v.code,30),
       message:text(v.message,500),image:file(v.image),audio:file(v.audio,true),
-      ...(v.contact!=null && {contact:contact(v.contact)})};
+      ...(v.contact!=null && {contact:contact(v.contact)}),
+      ...(v.flight!=null && {flight:flight(v.flight)})};
     if (step==="land") {
       if (!Array.isArray(v.sites) || !v.sites.length || v.sites.length>24) throw Error("Invalid survey");
       const sites=v.sites.map(s=>({name:text(s.name),x:num(s.x,0,1),y:num(s.y,0,1)}));
       return {title:text(v.title),elevation:num(v.elevation,-1e6,1e6),sites,image:file(v.image),
-        ...(v.samples!=null && {samples:samples(v.samples)})};
+        ...(v.samples!=null && {samples:samples(v.samples)}),
+        ...(v.outpost!=null && {outpost:outpost(v.outpost)})};
     }
     if (step==="publish") return {title:text(v.title,240)};
     throw Error("Unknown stage");
@@ -97,15 +129,26 @@ const Mission = (() => {
       }
       if (m.drafts?.[step]!=null) record.drafts[step]=draft(m.drafts[step]);
     });
+    if(record.discover?.moon&&record.listen&&!record.land&&m.drafts?.approach?.pending===true)
+      record.drafts.approach={pending:true};
     return record;
+  }
+  // A partial survey or publication can contain hours of work before its
+  // first completion. Protect it just like a finished stage on a replay.
+  function downstream(m,i) {
+    return steps.slice(i+1).some(step=>m[step]!=null||m.drafts[step]!=null);
   }
   function complete(m,i,value) {
     if (i<0 || i>progress(m)) throw Error("Finish the previous stage first");
     const step=steps[i], next=clean(step,value);
     // Replaying a station should keep later work if the physical inputs match.
     const same=(a,b)=>JSON.stringify({...a,image:null,audio:null})===JSON.stringify({...b,image:null,audio:null});
+    // The radio cannot include the separate flight desk's result.
+    if(step==="listen" && m.listen?.flight && !next.flight &&
+       same({...m.listen,flight:undefined},next))next.flight=m.listen.flight;
     const changed=m[step] && !same(m[step],next);
     const result={...m,[step]:next,drafts:{...m.drafts}};
+    if(changed||i>=2)delete result.drafts.approach;
     if (changed) for (const later of steps.slice(i+1)) {
       result[later]=null;
       delete result.drafts[later];
@@ -115,5 +158,5 @@ const Mission = (() => {
   function messageJSON(data) {
     return JSON.stringify(data).replace(/</g,"\\u003c").replace(/>/g,"\\u003e");
   }
-  return {steps,labels,create,suggest,seedOf,random,clean,draft,load,progress,complete,messageJSON};
+  return {steps,labels,create,suggest,seedOf,random,clean,draft,load,progress,downstream,complete,messageJSON};
 })();

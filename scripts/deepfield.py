@@ -36,11 +36,15 @@ def render(name, modules=""):
                 "ICONS": read("icons.js"), "ART": read("cosmos.js") if name=="index" else read("radio.js"),
                 "CODE": read(name+".js")}
     if name == "index":
-        contents["STYLE"] += read("chart.css")
+        contents["STYLE"] += read("chart.css")+read("flight.css")
+        contents["ART"] += read("trajectory.js")+read("orbit-art.js")+read("flight-renderer.js")
+        contents["CODE"] = read("flight.js")+contents["CODE"]
         contents["CODE"] += read("chart.js") + read("fleet.js")
         codec = (ROOT / "web/darkroom-codec.js").read_text(encoding="utf8")
         contents["STEREO"] = "const Stereo=(()=>{\n" + codec.replace("export ", "") + "\nreturn {expose, WIDTH, HEIGHT};})();"
     page = read(name+".html").replace("<!-- MODULES -->", modules)
+    if name == "index":
+        page = page.replace("<!-- FLIGHT -->", read("flight.html"))
     for key, payload in contents.items():
         page = page.replace("/* " + key + " */", payload)
     return page

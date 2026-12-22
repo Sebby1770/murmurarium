@@ -1,5 +1,8 @@
 function icons() {
   const paths={
+    camera:"M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+    boost:"m5 18 7-6 7 6M5 11l7-6 7 6",
+    pause:"M8 5v14m8-14v14",
     orbit:"M12 2l9 19-9-5-9 5 9-19Zm0 0v14",
     stars:"M6 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0m6 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M5 8l4 8m2-1 5-7m-3-3 3-1 1-3 1 3 3 1-3 1-1 3-1-3zM18 15h4m-2-2v4",
     rotate:"M4 10a8 8 0 1 1 1 7M4 4v6h6",

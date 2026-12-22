@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added Moonfall to Deepfield. Fit a simulated moon in StatLab, fly an approach through six gates, build a station in Aether Atlas and open an interactive exhibition in Asteria Studio.
+- Added touch and keyboard piloting, autopilot, chase and cockpit cameras, replay, ghost racing, PNG captures and CSV telemetry. Fly now can run the instruments automatically.
+- Protected unfinished downstream drafts when revising an earlier result. Kept v1 flight and Lost Fleet campaign support.
+
 - Added The lost fleet, a six-system Deepfield expedition with a rotating star chart, optional spectroscopy, first contact, rover exploration and a scored film.
 - Measured a five-note call directly from each simulated recording. Added a playable receiver, three musical replies and stereo duets.
 - Added The Choir, a multivoice sequencer with stereo export. Answer all six worlds to unlock Homecoming, a steerable fleet and a station generated from the voyage.

@@ -180,5 +180,5 @@ const Cosmos=(()=>{
       }
     }
   }
-  return {scene,miniature};
+  return {scene,miniature,sky,field,haze,sphere};
 })();

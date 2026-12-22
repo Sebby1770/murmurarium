@@ -39,7 +39,8 @@
 #dispatch{min-height:5em;overflow-wrap:anywhere}
 #route-status{margin:15px 0 6px;font-size:11px;letter-spacing:.06em;color:#a7e7f6}
 #atlas .primary{margin-top:9px;width:100%}
-#to-mix,#to-map{margin-top:10px}
+#to-mix,#to-map,#map-flight{margin-top:10px}
+#map-flight span{overflow-wrap:anywhere}
 #score{margin:20px 0 15px;width:100%;height:auto;min-height:200px;background:#070c14;border-radius:10px;border:1px solid var(--line)}
 #concert{width:100%;height:42px}
 #tracks{display:grid;gap:6px;max-height:300px;overflow:auto;margin:16px 0 8px}

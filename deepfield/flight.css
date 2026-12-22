@@ -1,0 +1,119 @@
+/* Moonfall mission control */
+#home-tools #map-open{border:0;background:none;padding:0 13px;font-size:15px;gap:9px}
+#home-tools #map-open:hover{color:var(--sun)}
+#home-tools #map-open svg{color:inherit;display:block}
+#flight-hint{font-size:13px;color:#afc0d6;margin-top:15px;max-width:38ch}
+#fly{gap:11px;min-width:154px}
+#fly svg{transform:rotate(33deg);stroke-width:2}
+#begin{padding-inline:20px}
+#saveflight{min-width:auto}
+#fleet-moon{color:var(--sun)}
+#hangar{position:fixed;inset:0;z-index:3;overflow:hidden;background:#060b13;isolation:isolate;user-select:none}
+#hangar:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#040912cc,transparent 21%,transparent 68%,#040912cf);pointer-events:none}
+#hangar.briefing:before{background:linear-gradient(90deg,#020610f5,#030916be 27%,#0409140a 75%),linear-gradient(#050c159e,transparent 30%,transparent 60%,#04091384)}
+#flight-view{position:absolute;inset:0;z-index:-2;width:100%;height:100%;outline:0;touch-action:none;cursor:crosshair}
+#flight-tools{position:absolute;top:0;left:0;width:100%;display:flex;align-items:center;padding:clamp(14px,3vw,38px);gap:18px}
+#flight-title{letter-spacing:.12em;flex:1;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;color:#d2e6ff}
+#flight-tools button,#dash button{background:#081222bd;backdrop-filter:blur(14px);font-size:14px}
+#flight-tools button:hover,#dash button:hover{background:#172943}
+#flight-tools .actions{margin-left:auto}
+#launch,#logbook{max-width:min(530px,42%);position:absolute;left:6%;top:51%;transform:translateY(-50%);text-shadow:0 1px 4px #02050a99}
+#hangar h1{font-size:clamp(55px,7.2vw,114px);font-weight:550;line-height:1.04;letter-spacing:-.07em;margin:12px 0 20px -.04em;overflow-wrap:anywhere}
+#hangar h1.verbose{font-size:clamp(35px,4.5vw,76px)}
+#hangar p{color:#d4e1ee;font-size:clamp(16px,1.38vw,22px);line-height:1.56;max-width:38ch;text-wrap:pretty}
+#hangar .kicker{font-size:12px}
+#hangar .conditions{color:#9fd9ff;margin:22px 0 29px;letter-spacing:.08em}
+#pilot-options .actions,#logbook .actions{flex-wrap:wrap}
+#pilot-options .actions button,#logbook button{min-height:52px;font-size:16px;border-radius:28px;padding-inline:24px}
+#launch-manual svg{transform:rotate(33deg)}
+#bypass{padding:0;border:0;background:none;color:#bccade;margin-top:13px;font-size:14px}
+#bypass:hover{color:white}
+#telemetry{pointer-events:none;position:absolute;inset:0}
+#trip{position:absolute;top:11%;left:50%;transform:translateX(-50%);width:min(420px,53%);text-shadow:0 0 5px #030510}
+#trip .row{letter-spacing:.09em;font-size:12px;color:#f7fbff}
+#corridor{background:#ccdfff47;height:3px;margin-top:10px;position:relative}
+#distance-bar{background:var(--sun);height:100%;box-shadow:0 0 8px #f68148}
+#corridor span{position:absolute;width:8px;height:8px;transform:translate(-50%,-50%) rotate(45deg);top:50%;background:#94e4ff;box-shadow:0 0 5px #000}
+#corridor span:nth-child(2n+1){background:#ffb275}
+#corridor span.hit{background:#a6ffba;box-shadow:0 0 8px #26f0ad}
+#corridor span.miss{background:#e7665d}
+#flight-event{position:absolute;top:19%;width:100%;text-align:center;color:#d7f5ff;font-size:18px;font-weight:600;text-shadow:0 1px 5px #040610,0 1px 12px #02040d}
+#dash{display:flex;position:absolute;bottom:4.5%;width:93%;left:3.5%;align-items:end;justify-content:space-between;gap:20px}
+.readouts{display:flex;gap:clamp(18px,3vw,46px);text-shadow:0 1px 5px #000}
+.readouts small{font:12px var(--mono);color:#d7e8fd}
+.readouts small:first-child{display:block;letter-spacing:.1em;text-transform:uppercase;margin-bottom:5px}
+.readouts b{font-size:clamp(24px,2.4vw,40px);line-height:1;letter-spacing:-.05em;font-weight:550;font-variant-numeric:tabular-nums}
+#final-stats{margin:23px 0 35px;gap:27px}
+#final-stats b{font-size:clamp(23px,2vw,34px)}
+#dash .actions{pointer-events:auto}
+#dash button{min-height:48px;touch-action:none}
+#dash #boost{color:#ffd1a6;border-color:#ffb16da3}
+#dash #boost:active,#dash button[aria-pressed=true]{background:var(--sun);color:#21130c}
+#hangar button:focus-visible{outline-offset:2px}
+@media(max-width:1040px){
+  #launch,#logbook{max-width:49%}
+  #home-tools #map-open{padding-inline:7px}
+  #pilot-options .actions button,#logbook button{padding-inline:15px;font-size:15px}
+  #hangar #retry-flight,#hangar #replay-run{font-size:14px;padding-inline:13px}
+  #dash .actions{gap:6px}
+  #dash button{padding-inline:11px}
+  #flight-title{font-size:10px}
+  #hangar #trip{top:13%}
+}
+@media(max-width:800px){
+  #home-tools #map-open{font-size:0;gap:0;padding:0;width:34px}
+  #fly{min-width:0}#begin{padding-inline:15px}
+  #flight-tools .actions{gap:7px}#flight-tools span,#flight-title{display:none}
+  #hangar-exit,#flight-camera{padding:0;width:42px}
+}
+@media(max-width:660px){
+  #home-tools{gap:6px}
+  #home-tools #map-open{border:1px solid var(--line)}
+  #help{display:none}#home-tools #help{display:flex}
+  #log{font-size:0;gap:0;width:34px;padding:0}
+  #flight-hint{font-size:12px;margin-top:11px}
+  #fly{padding-inline:17px}
+  #launch,#logbook{left:0;top:auto;bottom:0;max-height:calc(100dvh - 75px);overflow:auto;max-width:100%;width:100%;padding:10px 6% 5%;transform:none}
+  #hangar.briefing:before{background:linear-gradient(#020813a6,transparent 21%,#050b164a 34%,#040a14f7 64%,#030812)}
+  #hangar .kicker{font-size:10px}
+  #hangar h1{font-size:clamp(41px,13vw,72px);margin:8px 0 14px}
+  #hangar h1.verbose{font-size:32px}
+  #hangar p{font-size:15px}
+  #hangar .conditions{font-size:11px;margin:15px 0 19px}
+  #pilot-options .actions button,#logbook button{font-size:14px;padding-inline:15px;min-height:46px;gap:8px}
+  #pilot-options .actions,#logbook .actions{gap:8px}
+  #bypass{font-size:13px;margin-top:7px}
+  #trip{width:83%}
+  #flight-event{font-size:14px;padding-inline:5%}
+  #dash{flex-direction:column;align-items:center;gap:15px;bottom:3%}
+  .readouts{gap:28px}
+  .readouts small{font-size:10px}
+  #dash button{font-size:13px;gap:6px}
+  #final-stats{margin:18px 0}
+  #logbook .actions .primary{width:100%}
+  #hangar #retry-flight,#hangar #replay-run{flex:1}
+  #flight-tools button{min-height:38px;width:38px}
+}
+@media(max-width:360px){#home-tools{gap:4px}#home-tools #map-open,#log,#new{width:30px}#hangar #dash button{font-size:12px;padding-inline:9px}}
+@media(max-height:590px) and (orientation:landscape){
+  #launch,#logbook{top:65px;bottom:0;max-width:95%;overflow:auto;transform:none}
+  #hangar h1{margin:6px 0;font-size:36px}#hangar p{font-size:14px;max-width:58ch}
+  #hangar .conditions,#final-stats{margin:10px 0}#bypass{margin-top:0}
+  #pilot-options .actions button,#logbook button{min-height:40px}
+  #flight-tools{padding:9px 16px}
+  #flight-tools span,#flight-title{display:none}
+  #hangar #trip{top:17%;width:38%}
+  #flight-event{top:29%;font-size:13px}
+  #dash button{min-height:37px;font-size:12px}
+  #dash b{font-size:20px}
+  #dash small{font-size:10px}
+}
+
+#ghost{margin:-6px 0 18px;border-radius:24px;font-size:14px}
+#ghost[aria-pressed=true]{background:#113144;border-color:#67effc9c;color:#93f6ff}
+#race-gap{position:absolute;top:24%;width:100%;text-align:center;text-shadow:0 1px 4px #000;color:#b4fdff}
+@media(max-width:660px){
+  #hangar #logbook .actions button:not(.primary){font-size:12px;padding-inline:9px;gap:5px}
+  #hangar #logbook .actions button:not(.primary) svg{width:15px}
+}
+@media(max-width:370px){#hangar #logbook .actions button:not(.primary) svg{display:none}}

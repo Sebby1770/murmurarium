@@ -2,10 +2,10 @@ const $=id=>document.getElementById(id);
 const {steps,labels,progress}=Mission;
 const projects=["StatLab","Murmurarium","Aether Atlas","Asteria Studio"];
 const hints=[
-  "Study a simulated light curve. Find the repeating dips and select a candidate to investigate.",
-  "Tune the drifting signal and answer the five notes hidden in the recording.",
-  "Pinpoint the beacon from orbit. Land beside it and send a rover out to collect samples.",
-  "Edit your field journal and turn your expedition into a film with its own soundtrack.",
+  "Find a planet, study the passing moon and choose a launch window.",
+  "Tune the drifting signal, answer its five notes and set a course for the moon.",
+  "Pinpoint the beacon, land beside it and build a self-sustaining outpost.",
+  "Turn your discoveries into a journal, a film and a walkable exhibition.",
 ];
 const names=["a candidate","to the beacon","at the source","your story"];
 const decoder=new TextDecoder();
@@ -21,6 +21,24 @@ const original="<!doctype html>\n"+document.documentElement.outerHTML.replace(/<
 let current=Mission.create("Lyra 47"), id, frame, active=-1, store, timer, paintToken=0;
 const log=new Map();
 let revision;
+let quickStart=false,loadingTimer;
+const desk=flightDesk({
+  finish:record=>{
+    const next=Mission.complete(current,1,{...current.listen,flight:record});
+    const accept=()=>{
+      current=next;
+      delete current.drafts.approach;
+      save();desk.close();openStage(2);
+    };
+    if(Mission.downstream(current,1)&&!Mission.downstream(next,1))fork(accept);else accept();
+  },
+  quit:()=>home(),
+  skip:()=>{
+    current={...current,drafts:{...current.drafts}};
+    delete current.drafts.approach;
+    save();desk.close();openStage(2);
+  }
+});
 const slug=()=>current.name.replace(/[^a-z0-9-]+/gi,"-").toLowerCase();
 const notify=text=>{
   $("toast").textContent=text;$("toast").hidden=false;
@@ -143,7 +161,7 @@ function art(){
     if(token!==paintToken || active!==-1)return;
     canvas.dataset.key=key;
     canvas.width=w;canvas.height=h;
-    Cosmos.scene(canvas,current.seed);
+    Orbital.hero(canvas,current.seed);
   });
 }
 let resizeTimer;
@@ -199,6 +217,10 @@ function notes(){
     if(detail){
       const extra=document.createElement("div");extra.textContent=detail;caption.append(extra);
     }
+    const info=v.moon ? v.moon.name+" · "+v.moon.period.toFixed(3)+" day orbit · Window +"+v.moon.window.toFixed(2)+" h":
+      v.flight ? v.flight.destination+" · "+v.flight.time+" s · "+v.flight.beacons+"/3 beacons · "+v.flight.fuel+"% fuel" :
+      v.outpost ? v.outpost.name+" · "+v.outpost.modules.length+" modules · Crew "+v.outpost.crew+" · "+v.outpost.power+" kW":"";
+    if(info){const extra=document.createElement("div");extra.textContent=info;caption.append(extra);}
     figure.append(image,caption);
     if(v.audio){
       const audio=new Audio(v.audio);
@@ -208,6 +230,7 @@ function notes(){
   }
 }
 function home(){
+  clearTimeout(loadingTimer);quickStart=false;desk.close();
   frame=null;active=-1;
   $("deck").replaceChildren();$("deck").hidden=true;
   document.body.classList.remove("inflight");
@@ -217,13 +240,20 @@ function home(){
   document.title=title+" · Deepfield";
   $("target").textContent=title;
   $("target").className=title.length>14?"xlong":title.length>8?"long":"";
-  $("state").textContent=n===4?"Mission complete":n?"Expedition in progress":"New expedition";
-  $("summary").textContent=n===4?"Your field journal “"+current.publish.title+"” is ready. Revisit the story or save this entire expedition for offline play." :
-    n ? hints[n] : "Find a planet in the flicker of a star. Answer its call, drive across the surface and make a film of your journey.";
+  const ready=current.discover?.moon&&current.listen;
+  const pending=ready&&current.drafts.approach;
+  $("state").textContent="Moonfall / "+(n===4?"Mission complete":n?"Expedition in progress":"New expedition");
+  $("summary").textContent=n===4?"Your field journal “"+current.publish.title+"” is ready. Revisit your exhibition or save the expedition for offline play." :
+    pending?"Your ship is ready. Fly through the rings to "+current.discover.moon.name+" and dock above the landing site.":
+    n ? hints[n] : "Discover a moon, pilot the approach and build an outpost. Turn your expedition into a walkable exhibition.";
+  $("fly").querySelector("span").textContent=ready?(current.listen.flight?"Fly again":"Launch ship"):"Fly now";
+  $("flight-hint").textContent=ready?"Destination · "+current.discover.moon.name+" / "+(current.listen.flight?
+    "Previous flight · "+current.listen.flight.time.toFixed(2)+" s":"Approach at T+"+current.discover.moon.window.toFixed(2)+" h"):
+    "Fly now starts a new flight with the telescope and radio set for you.";
   $("sector").textContent="Sector "+current.seed.toString(16).toUpperCase().padStart(8,"0").replace(/(.{4})(.{4})/,"$1 · $2");
   $("saveflight").hidden=n===0;
   $("shuffle").hidden=n>0;
-  $("begin").querySelector("span").textContent=n===4?"Open story studio":n?"Resume mission":"Start mission";
+  $("begin").querySelector("span").textContent=n===4?"Open studio":pending?"Skip to surface":n?"Resume mission":"Start mission";
   $("count").textContent="0"+n+" / 04 complete";
   for(const [i,{card}] of cards.entries()){
     card.classList.toggle("complete",i<n);
@@ -258,7 +288,7 @@ function openStage(i){
   const stage=steps[i];
   const source=decode($("payload-"+stage).textContent);
   const {drafts,...rest}=current;
-  const args=Mission.messageJSON({...rest,draft:drafts[stage]??null});
+  const args=Mission.messageJSON({...rest,draft:drafts[stage]??null,...(quickStart&&{quickStart:"moon"})});
   const page=source.replace(/<head>/i,()=>'<head><script>window.deepfieldMission='+args+';<\/script>');
   document.querySelectorAll("#evidence audio").forEach(a=>a.pause());
   active=i;
@@ -284,7 +314,7 @@ window.addEventListener("message",event=>{
     if(type==="deepfield:draft"){
       const pending=Mission.draft(value);
       // A replay of an earlier stage must not replace the old branch's draft.
-      if(progress(current)>active+1){revision=pending;return;}
+      if(Mission.downstream(current,active)){revision=pending;return;}
       current={...current,drafts:{...current.drafts,[stage]:pending}};
       save();return;
     }
@@ -293,16 +323,51 @@ window.addEventListener("message",event=>{
     if(revision!==undefined)next.drafts[stage]=revision;
     const advance=()=>{
       current=next;save();
-      if(active===3) home(); else openStage(active+1);
+      if(active===3)home();
+      else if(active===1&&current.discover.moon&&!current.listen.flight){
+        if(!current.land){
+          current.drafts.approach={pending:true};save();
+        }
+        openFlight();
+      }else openStage(active+1);
     };
-    if(progress(current)>active+1 && !next[steps[active+1]]){
-      $("fork").showModal();
-      $("keep").onclick=()=>$("fork").close();
-      $("branch").onclick=()=>{$("fork").close();id=newId();advance();};
+    if(Mission.downstream(current,active)&&!Mission.downstream(next,active)){
+      fork(advance);
     }else advance();
   }catch(error){notify("Unable to save this stage. "+error.message);}
 });
-$("begin").onclick=()=>openStage(Math.min(progress(current),3));
+function fork(advance){
+  $("fork").showModal();
+  $("keep").onclick=()=>$("fork").close();
+  $("branch").onclick=()=>{$("fork").close();id=newId();advance();};
+}
+function openFlight(){
+  clearTimeout(loadingTimer);quickStart=false;
+  frame=null;active=-1;$("deck").replaceChildren();
+  document.querySelectorAll("#evidence audio").forEach(a=>a.pause());
+  desk.start(current);
+  document.title="Moonfall · "+current.discover.moon.name+" · Deepfield";
+}
+function fly(forceNew=false){
+  if(!forceNew&&current.discover?.moon&&current.listen){openFlight();return;}
+  if(progress(current)||Object.keys(current.drafts).length){
+    current=Mission.create(current.name);id=newId();save();
+  }
+  quickStart=true;desk.loading();
+  loadingTimer=setTimeout(()=>{
+    if(quickStart){home();notify("The automatic instruments timed out. Open the mission to continue.");}
+  },20000);
+  openStage(0);
+}
+$("fly").onclick=()=>fly();
+$("fleet-moon").onclick=()=>{$("atlas").close();fly(true);};
+$("begin").onclick=()=>{
+  if(current.drafts.approach){
+    current={...current,drafts:{...current.drafts}};
+    delete current.drafts.approach;save();
+  }
+  openStage(Math.min(progress(current),3));
+};
 $("home").onclick=$("back").onclick=home;
 async function start(){
   await restore();
@@ -334,4 +399,5 @@ async function start(){
 start().then(()=>{
   const view=new URLSearchParams(location.search).get("view");
   if(view==="chart"||view==="choir")openChart(view==="choir");
+  if(view==="flight")fly();
 });

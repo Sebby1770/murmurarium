@@ -105,6 +105,16 @@ function destination(index){
     setMission(flight||Mission.create(world.name),entry?.id);
     if(!answered||n<4)openStage(!answered&&n?1:n);
   };
+  const visit=flightsFor(world).find(({mission:m})=>m.discover?.moon&&m.listen);
+  const base=visit?.mission.land?.outpost;
+  if(base)$("route-status").textContent+=" · "+base.crew+" crew · "+base.days+" nights";
+  $("map-flight").querySelector("span").textContent=visit?
+    "Fly to "+visit.mission.discover.moon.name:"Fly to the moon";
+  $("map-flight").onclick=()=>{
+    $("atlas").close();
+    setMission(visit?.mission||Mission.create(world.name),visit?.id);
+    fly();
+  };
   Cosmos.scene($("world"),world.seed);
   plotMap();
 }

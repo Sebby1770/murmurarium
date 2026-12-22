@@ -200,6 +200,10 @@ $("land").onclick=()=>{
   if(contact)value.contact=contact;
   parent.postMessage({type:"deepfield:complete",stage:"listen",value},"*");
 };
+if(m.discover.moon){
+  $("land").firstChild.textContent="Fly to moon ";
+  $("continue").firstChild.textContent="Fly to moon ";
+}
 if(Number.isFinite(m.draft?.pitch)&&Number.isFinite(m.draft?.drift)){
   offset.value=m.draft.pitch;slope.value=m.draft.drift;
 }else if(m.listen){
@@ -350,3 +354,7 @@ $("dismiss").onclick=()=>$("reply").close();
 $("reply").onclose=stopCall;
 $("continue").onclick=()=>{stopCall();$("land").click();};
 if(contact)$("contact").lastChild.textContent="Review contact";
+if(m.quickStart==="moon"){
+  $("auto").click();
+  if(reading.ok)$("land").click();
+}

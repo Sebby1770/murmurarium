@@ -29,6 +29,15 @@ The new measurements are optional. Files from the first release load without the
 | `discover.spectrum` | Detected `gases`, selected `target`, exposure in seconds and a 0–1 confidence score. Gas keys are H2O, CO2, CH4, O2, NH3 and CO. |
 | `listen.contact` | Five integer `notes` from 0 to 7, a `reply` of greet, trace or echo, and the fictional `answer`. The pads are numbered 1 to 8. |
 | `land.samples` | Up to eight objects with name, detail and normalized x and y coordinates. The rover currently records seven. |
+| `discover.moon` | Name, period in days, phase in cycles, relative radius, confidence and selected launch window in hours. |
+| `listen.flight` | Destination, elapsed time in seconds, remaining fuel percentage, beacons captured (0–3), assisted flag and optional track of up to 180 equally spaced [x, y, z] positions in metres. |
+| `land.outpost` | Name, crew, power, days, stable flag and up to 36 modules with type and normalized x and y coordinates. |
+
+## Moonfall
+
+With `?view=flight`, the host passes `quickStart: "moon"` to the telescope and radio to run their automatic solutions. With a measured moon the receiver creates a pending launch in `drafts.approach`. The simulator runs in the host between Listen and Land. Leaving mid-flight preserves the launch, not the running physics. Accepting a dock updates Listen and opens Land. Skipping the approach is also allowed.
+
+[trajectory.js](trajectory.js) derives gates and rocks from the system, candidate, moon, window and radio code. Motion advances at 90 steps per simulated second. The flight desk exports more detailed telemetry than the compact track used for ghost playback and exhibitions. The model uses arcade physics. A changed route prompts for a branch whenever later work exists, including a partial survey. Confirming an unchanged radio result preserves the recorded approach.
 
 The ordinary offline flight and JSON export contain a single branch. The separate campaign HTML carries a validated list of answered chart systems under `campaign`, one record per system, with at most six records. Opening it imports these flights into the local log. No photographs beyond those included in the flight records are stored.
 

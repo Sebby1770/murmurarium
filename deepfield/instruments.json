@@ -1,14 +1,14 @@
 {
   "discover": {
     "source": "statlab/web/deepfield.html",
-    "sha256": "27f1b52a38c8a660589428c2af3f3d17b7454b98a119be53840425862dacb3b1"
+    "sha256": "26735d5dcfad7e714bdab9a400d0ba1ef26338880ce1a09626a4dad6c0e6a581"
   },
   "land": {
     "source": "aether-atlas-studio/docs/deepfield.html",
-    "sha256": "29365758be3cb257e845ae8b50a45e7eead0debe1ea0cedc833db0da0d3677cb"
+    "sha256": "bb8858cecc84b9377165180fa2efe8d76295fa0f7ae9b0ddfbec219cda0aa732"
   },
   "publish": {
     "source": "python-fantastic-website/docs/deepfield.html",
-    "sha256": "145b9150adfa9025bf17b2347210be1909dc1976d6687872c4b74c7679c23100"
+    "sha256": "356993462236b730c3292a8a8b5a6b00173058d388bcf33cf511fa5d1bd02047"
   }
 }

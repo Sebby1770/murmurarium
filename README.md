@@ -8,7 +8,20 @@ Tune stations that should not be broadcasting yet. A phrase and a handful of dia
 
 [Start a mission](https://sebby1770.github.io/murmurarium/deepfield.html) or [download the complete HTML](https://github.com/Sebby1770/murmurarium/raw/refs/heads/main/web/deepfield.html). All four stages run in one browser tab. You can open the downloaded file directly without a server.
 
-![Deepfield mission control for Lyra 47 with a procedural planet and four illustrated stage controls](docs/deepfield.png)
+![Deepfield mission control with a courier ship above Lyra 47 and its cratered moon](docs/deepfield.png)
+
+### Moonfall
+
+[Fly now](https://sebby1770.github.io/murmurarium/deepfield.html?view=flight) sets up the telescope and radio for you. For the full route, choose **Start mission**. Fit a planet, look for timing shifts from a moon, test the orbit against unseen observations and choose a launch window. Tune the receiver and send your reply before departure. The five notes of your call become the sounds of the gates.
+
+![Chase camera behind the ship approaching the first blue beacon](docs/moonfall.png)
+
+* **Fly.** The 3 km approach has three blue beacons, two amber refuelling gates and a green dock. Drag to steer, tap a ring to aim or use the arrow keys or WASD. Space boosts, Shift brakes, C changes cameras, G switches autopilot and P pauses. Miss the dock and you can retry the last 470 metres.
+* **Race.** Save the approach by selecting **Survey surface**. Choose **Fly again** at mission control to race your recorded path. The debrief also offers replay, a flight log in CSV and a restart.
+* **Build.** At the landing site, open the outpost directly or after a rover excursion. Beacons and residual fuel help stock the base. Place power, storage, food, housing, mining and communications modules. Keep your crew supplied and the relay broadcasting for three consecutive nights, and check the forecast for eclipses.
+* **Visit.** Open the exhibition in Publish. Walk between exhibits, listen to your recording, trace the flight, inspect your specimens and rotate your station model. Export a self-contained gallery for a visitor. The journal, movie and exhibition can be saved independently.
+
+The earlier missions and campaigns still load. Without a measured moon you can continue directly from the radio to the surface. **Fly now** creates a separate flight when the current expedition has work but no moon route.
 
 ### The lost fleet
 

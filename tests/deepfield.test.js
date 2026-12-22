@@ -86,10 +86,10 @@ test("a corrupted data symbol fails the checksum even with the pilot still locke
 
 test("UI controls referenced by each controller exist in the corresponding template",()=>{
   for(const file of ["index","listen"]){
-    const page=read(file+".html");
+    const page=read(file+".html")+(file==="index"?read("flight.html"):"");
     const ids=Array.from(page.matchAll(/\bid="([^"]+)"/g),m=>m[1]);
     assert.equal(new Set(ids).size,ids.length);
-    const scripts=read(file+".js")+(file==="index"?read("chart.js")+read("fleet.js"):"");
+    const scripts=read(file+".js")+(file==="index"?read("chart.js")+read("fleet.js")+read("flight.js"):"");
     for(const match of scripts.matchAll(/\$\("([\w-]+)"\)/g)){
       assert.ok(ids.includes(match[1]),file+" is missing #"+match[1]);
     }

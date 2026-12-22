@@ -1,0 +1,59 @@
+<main id="hangar" hidden aria-label="Moonfall flight simulator">
+  <canvas id="flight-view" tabindex="0" aria-label="Flight corridor. Steer with arrow keys or WASD. Tap a gate to aim. Press G for guidance or P to pause."></canvas>
+  <div id="flight-tools">
+    <button id="hangar-exit" data-icon="back" aria-label="Mission control"><span>Mission control</span></button>
+    <div id="flight-title" class="mono"></div>
+    <div class="actions">
+      <button id="flight-camera" data-icon="camera" aria-label="Switch camera" title="Change view (C)"><span>Chase</span></button>
+      <button id="flight-snap" class="square" data-icon="download" title="Capture frame" aria-label="Capture frame"></button>
+      <button id="flight-audio" class="square" data-icon="mute" aria-label="Enable sound" title="Sound"></button>
+      <button id="flight-pause" class="square" data-icon="pause" aria-label="Pause" title="Pause (P)" hidden></button>
+    </div>
+  </div>
+  <section id="launch">
+    <span class="kicker" id="flight-count">Preparing observations</span>
+    <h1 id="flight-name">Moonfall</h1>
+    <p id="instructions">Fitting the orbit and tuning the beacon.</p>
+    <div id="pilot-options" hidden>
+      <div class="conditions mono" id="conditions"></div>
+      <button id="ghost" data-icon="orbit" aria-pressed="true" hidden><span></span></button>
+      <div class="actions">
+        <button id="launch-manual" class="primary" data-icon="orbit">Launch</button>
+        <button id="launch-guide" data-icon="cross">Autopilot</button>
+      </div>
+      <button id="bypass">Skip to the surface →</button>
+    </div>
+  </section>
+  <section id="telemetry" hidden>
+    <div id="trip">
+      <div class="row mono"><span id="next-gate"></span><span id="remaining"></span></div>
+      <div id="corridor"><div id="distance-bar"></div></div>
+    </div>
+    <div id="flight-event" role="status"></div>
+    <div id="race-gap" class="mono" hidden></div>
+    <div id="dash">
+      <div class="readouts">
+        <div><small>Speed</small><b id="speedometer"></b><small> m/s</small></div>
+        <div><small>Fuel</small><b id="propellant"></b></div>
+        <div><small>Beacons</small><b id="collected"></b></div>
+      </div>
+      <div class="actions">
+        <button id="guide-ship" aria-pressed="false" data-icon="cross">Autopilot</button>
+        <button id="brake">Brake</button>
+        <button id="boost" data-icon="boost">Boost</button>
+      </div>
+    </div>
+  </section>
+  <section id="logbook" hidden>
+    <div class="kicker" id="run-class"></div>
+    <h1 id="arrival"></h1>
+    <p id="run-summary"></p>
+    <div class="readouts" id="final-stats"></div>
+    <div class="actions">
+      <button class="primary" id="finish-flight"><span>Survey surface</span><i data-icon="arrow"></i></button>
+      <button id="retry-flight" data-icon="rotate">Try again</button>
+      <button id="replay-run" data-icon="play">Replay</button>
+      <button id="csv-run" data-icon="download">Flight CSV</button>
+    </div>
+  </section>
+</main>
