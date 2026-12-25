@@ -6,7 +6,29 @@ Tune stations that should not be broadcasting yet. A phrase and a handful of dia
 
 ## Deepfield
 
-[Start a mission](https://sebby1770.github.io/murmurarium/deepfield.html) or [download the complete HTML](https://github.com/Sebby1770/murmurarium/raw/refs/heads/main/web/deepfield.html). All four stages run in one browser tab. You can open the downloaded file directly without a server.
+[Dive now](https://sebby1770.github.io/murmurarium/deepfield.html?view=dive) · [Start with sonar](https://sebby1770.github.io/murmurarium/deepfield.html?view=ocean) · [Explore space](https://sebby1770.github.io/murmurarium/deepfield.html?view=space) · [Download both expeditions](https://github.com/Sebby1770/murmurarium/raw/refs/heads/main/web/deepfield.html)
+
+The same HTML file contains two adventures, each played across four instruments. Open it directly in a modern browser. Your progress stays on this device. Use **Log → Download offline expedition** to keep a portable copy.
+
+### The Singing Sea
+
+![The Choir ray above Vesper Reef and the four ocean instruments](docs/singing-sea.png)
+
+A hydrophone under the ice picked up a five-note call. Choose **Dive now** for an automatic fix. For a longer investigation, begin with **Start with sonar**. If you already have a Moonfall flight, open it first and select **The Singing Sea** to bring the moon, radio motif and crew count into a separate adventure.
+
+1. **Locate.** Pinpoint the source on StatLab's underwater map. Compare four simulated recordings by ear or by their arrival times. The fifth note tests your fix. Depth comes from the simulated terrain.
+2. **Dive.** Pilot the submersible with WASD, the arrow keys or taps in the water. Hold Shift for a boost. Tap a creature or press Space to follow a signal and scan it. See the chart and collected specimens with G. Take a photograph with C. M toggles the sound.
+3. **Grow.** Take at least one discovery to Aether Atlas. Plant different corals next to each other to attract the animals from your dive. **Auto tend** suggests and performs a move. Keep growing to see all six combinations. Save the interactive nursery and its music from the guide.
+4. **Story.** Turn the pages of your illustrated book in Asteria Studio. Choose a palette, edit the captions, explore the drawings and play the five notes. Download the score from the last page. **Save book** makes an independent reader and completes the expedition.
+
+![A submersible scanning a crown jelly under the ice](docs/dive.png)
+
+**Two optional discoveries**
+
+- Collect all six species and answer the Choir ray. The note puzzle can be played silently with **Guide me**. Take home a living aquarium, or record up to 20 seconds of it where the browser supports video export. Enable sound before recording to include music. The recorder uses only the canvas and the in-app synthesizer.
+- Press **L** or select the star icon for three messages from the Lost Fleet. Follow each bearing yourself or use **Approach**. Press **P** within 155 m to retrieve the log. All three unlock the Aurora hull and light trails. Change your hull or reduce motion in the pilot guide.
+
+The geography, species, acoustic observations and ecosystem are fictional. Story photos are stored at reduced resolution in unfinished drafts. Download the original JPEG from the camera to keep a full-size copy.
 
 ![Deepfield mission control with a courier ship above Lyra 47 and its cratered moon](docs/deepfield.png)
 
@@ -50,7 +72,7 @@ Each mission name generates the same simulated observations. Try [Vela 76](https
 
 ### Rebuild Deepfield
 
-The [source folder](deepfield/) contains mission state, the radio DSP, procedural artwork and templates. The default build reads the three bundled instruments from the tracked release, checks them against [the manifest](deepfield/instruments.json) and regenerates the application shell and receiver. No package installation is needed.
+The [source folder](deepfield/) contains mission state, signal processing, procedural artwork and templates. The default build reads six partner instruments from the tracked release, checks them against [the manifest](deepfield/instruments.json) and regenerates the shell, receiver and dive. No package installation is needed.
 
 ```sh
 python3 scripts/deepfield.py --check

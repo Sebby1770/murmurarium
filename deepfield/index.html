@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#070b12">
-<meta name="description" content="Discover a moon, pilot a ship through its rings, build an outpost and curate a walkable exhibition. An offline space adventure.">
+<meta name="description" content="Fly to an icy moon or dive beneath its surface. Follow a mysterious call, meet six luminous creatures and grow a living reef. Two expeditions in one offline adventure.">
 <title>Deepfield · Mission control</title>
 <link rel="icon" href="data:,">
 <style>/* SHARED */
@@ -18,10 +18,14 @@
       <span>Deepfield</span>
     </button>
     <nav id="route" aria-label="Mission stages" hidden></nav>
+    <nav id="voyages" aria-label="Choose expedition">
+      <button id="sky-mode" data-icon="orbit">Moonfall</button>
+      <button id="sea-mode" data-icon="waves">The Singing Sea</button>
+    </nav>
     <div id="home-tools">
       <button id="map-open" data-icon="stars" aria-label="Star chart">Star chart</button>
       <button id="new" aria-label="New mission" data-icon="plus">New mission</button>
-      <button id="log" aria-label="Flight log" data-icon="folder">Flight log</button>
+      <button id="log" aria-label="Expedition log" data-icon="folder">Log</button>
       <button id="help" class="square" data-icon="help" aria-label="Field guide"></button>
     </div>
     <button id="back" aria-label="Mission control" data-icon="back" hidden>Mission control</button>
@@ -39,7 +43,7 @@
           <button class="primary" id="fly" data-icon="orbit"><span>Fly now</span></button>
           <button id="begin"><span>Start mission</span><i data-icon="arrow"></i></button>
           <button id="shuffle" class="square" data-icon="random" title="Try another system" aria-label="Try another system"></button>
-          <button id="saveflight" data-icon="download" title="Save an offline copy of this expedition" hidden>Save flight</button>
+          <button id="saveflight" data-icon="download" title="Save an offline copy of this expedition" hidden><span>Save flight</span></button>
         </div>
         <div id="flight-hint">Fly now prepares your telescope and radio automatically.</div>
       </div>
@@ -136,7 +140,9 @@
 <dialog id="guide">
   <button class="square close" data-icon="close" aria-label="Close"></button>
   <span class="kicker">Deepfield / Field guide</span>
-  <h2>One mission, four instruments</h2>
+  <h2>Two expeditions, four instruments</h2>
+  <p><b>The Singing Sea</b> begins below the ice. Use <b>Dive now</b> for an automatic position fix or locate the song yourself. Pilot with arrows or tap the water. Follow a call, scan an animal and tend a reef. In Story you can take home an illustrated book.</p>
+  <p>Choose <b>Moonfall</b> to fly above the ice. Return to The Singing Sea from a moon mission to start with its radio notes and crew. Both expeditions stay in your log.</p>
   <p><b>Fly now</b> fits a moon orbit and tunes the beacon automatically on a fresh flight. To make your own discoveries, choose <b>Start mission</b>. Your system name seeds a repeatable simulated sky.</p>
   <ol>
     <li><b>StatLab</b> measures repeating dips in brightness. Scan the atmosphere or fit a moon orbit and choose your approach window.</li>
@@ -153,7 +159,7 @@
   <button class="square close" data-icon="close" aria-label="Close"></button>
   <div class="kicker">Expedition planner</div>
   <h2>New mission</h2>
-  <p>Give the system a name. The same name recreates the same sky.</p>
+  <p>Give the system a name. The same name recreates the same world.</p>
   <form id="make">
     <label for="name">System name</label>
     <div class="row"><input maxlength="30" required id="name" autocomplete="off" placeholder="Lyra 47"><button id="dice" type="button" class="square" aria-label="Suggest a name" data-icon="random"></button></div>
@@ -163,14 +169,14 @@
 <dialog id="ledger">
   <button class="square close" data-icon="close" aria-label="Close"></button>
   <span class="kicker">Saved on this device</span>
-  <h2>Flight log</h2>
+  <h2>Expedition log</h2>
   <div id="entries"></div>
   <div class="row">
     <button id="import" data-icon="upload">Open data</button>
     <button id="download" data-icon="download">Save data</button>
     <input type="file" id="file" accept=".json,application/json" hidden>
   </div>
-  <button id="offline" class="primary">Download offline flight <i data-icon="download"></i></button>
+  <button id="offline" class="primary">Download offline expedition <i data-icon="download"></i></button>
   <div id="campaign-save" hidden>
     <button id="archive" data-icon="download">Save campaign</button>
     <p id="included"></p>

@@ -10,7 +10,9 @@ class DeepfieldTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         subprocess.run([sys.executable, "scripts/deepfield.py", "--check"], cwd=root, check=True)
         page = (root / "web" / "deepfield.html").read_text(encoding="utf8")
-        self.assertEqual(page.count('type="application/octet-stream"'), 4)
+        self.assertEqual(page.count('type="application/octet-stream"'), 8)
+        for stage in ["discover","listen","land","publish","echo","dive","reef","book"]:
+            self.assertIn(f'id="payload-{stage}"', page)
         self.assertNotIn('src="./', page)
         self.assertNotIn("FONT_SANS", page)
         self.assertNotIn("FONT_MONO", page)

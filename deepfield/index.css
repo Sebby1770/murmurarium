@@ -146,3 +146,60 @@ iframe{display:block;width:100%;height:100%;border:none}
   #home .mark{width:27px}
   #log{gap:5px;padding-inline:7px}
 }
+
+#voyages{display:flex;gap:3px;padding:4px;border-radius:30px;background:#0d1825;border:1px solid #8dcef92e}
+.inflight #voyages{display:none}
+#voyages button{background:none;min-height:35px;border:0;font-size:14px;letter-spacing:-.02em;border-radius:24px;color:#ccd6e4}
+#voyages button:hover{color:white;background:#ffffff12}
+#voyages [aria-pressed=true]{color:var(--sun);background:#253248}
+#voyages #sea-mode[aria-pressed=true]{background:#0d3943;color:#86fff2}
+.ocean{--sun:#82f7e5;background:#040c19}
+.ocean header{background:#050e1b}
+.ocean .intro{width:50%;padding:46px 0}
+.ocean .intro h1{max-width:5.7em;font-size:clamp(67px,7.6vw,129px);line-height:.94;margin-top:22px;margin-bottom:25px;letter-spacing:-.067em;text-wrap:initial}
+.ocean .intro h1 em{font-weight:400;font-family:Georgia,'Times New Roman',serif;letter-spacing:-.077em;color:#affff4}
+.ocean .intro .actions{gap:10px;max-width:100%}
+.ocean .intro .primary{min-width:0}
+.ocean .intro .primary:hover{background:#b0fff5}
+.ocean .vista:after{background:linear-gradient(0deg,#040c19,transparent 19%)}
+.ocean .card{background:#091827}
+.ocean .card[aria-current]{border-color:#73efdebd;background:#0c252f}
+.ocean .card canvas{height:100%;width:100%;object-fit:cover;mask-image:linear-gradient(180deg,#000,transparent 95%);opacity:.91}
+.ocean .card:before{position:absolute;inset:0;content:"";background:linear-gradient(65deg,#030f20a6,transparent 75%);z-index:-1}
+.ocean .card span,.ocean .card strong{text-shadow:0 1px 5px #031126}
+.ocean .sector{color:#defff6;text-shadow:0 1px 5px #031126}
+#voyages svg{width:17px}
+@media(max-width:1180px){
+  #map-open,#new{font-size:0;padding:0;gap:0;width:37px;border:1px solid var(--line)}
+  #home-tools{gap:7px}
+  .intro .actions{gap:8px}
+}
+@media(max-width:865px){
+  #log{font-size:0;width:35px;padding:0;gap:0}
+  #voyages button{font-size:13px;padding:0 11px}
+  .bar{gap:7px}
+  .ocean .intro{width:54%}
+  .ocean .intro h1{font-size:clamp(52px,7.5vw,67px)}
+}
+@media(max-width:730px){
+  body:not(.inflight) .bar{flex-wrap:wrap;gap:6px;height:auto;padding:10px 0 8px}
+  #voyages{order:3;width:100%;justify-content:center;margin:2px 0 1px}
+  #voyages button{flex:1;min-height:32px}
+  #map-open,#new{width:32px}
+}
+@media(max-width:660px){
+  .ocean .intro{width:100%;padding:clamp(210px,63vw,380px) 0 25px}
+  .ocean .intro h1{font-size:clamp(39px,11.9vw,76px);max-width:none;line-height:1.1;margin:8px 0 9px}
+  .ocean .vista:after{background:linear-gradient(0deg,#040c19 7%,transparent 37%)}
+  .ocean .intro .actions{margin-top:17px;gap:8px}
+  .ocean .intro .actions button{font-size:14px;gap:8px}
+  .ocean .intro .primary{padding-inline:14px}
+  .ocean .card canvas{height:90%}
+  #saveflight{width:46px;padding:0}
+  #saveflight span{display:none}
+}
+@media(max-width:375px){
+  #home-tools{gap:4px}#home{gap:4px}#map-open,#new,#log{width:30px}
+  .ocean .intro .actions button{font-size:13px;gap:6px;padding-inline:10px}
+  .ocean .intro .actions #shuffle{width:39px}
+}

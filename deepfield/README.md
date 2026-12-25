@@ -9,6 +9,21 @@ parent.postMessage({type:"deepfield:draft",stage:"listen",value:{pitch:1600,drif
 parent.postMessage({type:"deepfield:complete",stage:"listen",value:result}, "*");
 ```
 
+## Ocean record v1
+
+Set `mode` to `ocean` and keep the star's name and seed. A separate `moon` field names the destination. The optional `source` carries five radio note indices and a crew count from a flight. The two expeditions have independent progress. Older builds skip the ocean records in IndexedDB.
+
+| Stage | Contents |
+| --- | --- |
+| echo | Normalized x and y, depth in metres, frequency in Hz, confidence, five note indices and a JPEG chart |
+| dive | One to six distinct finds, each with a transparent PNG, name, identifier and depth, plus a JPEG, up to 160 normalized route points, elapsed time and whether the player answered the call |
+| reef | Name, diversity percentage, cycle, visitor and coral counts, JPEG |
+| book | Title and author of the exported story |
+
+The player can request `?view=ocean` or `?view=dive`. The latter requests `quickStart: "dive"` on a fresh hydrophone survey. Both accept `system` in the URL. See [ocean.js](ocean.js) for data limits and [trench.js](trench.js) for navigation. The reduced-size pending photograph and optional search progress belong to the dive draft.
+
+[expedition.js](expedition.js) isolates edits to an earlier instrument while later work exists. A pending revision survives a reload in the `edits` object. Confirming a changed result offers to branch and keeps the original record's drafts intact. Only the active instrument receives its working draft.
+
 ## Flight record v1
 
 `version` is 1. The system `name` seeds a 32-bit generator. The seed is derived from trimmed NFC text in lowercase using an FNV-style multiply and XOR over code points. Each completed stage contributes the following fields.

@@ -1,5 +1,7 @@
 const $=id=>document.getElementById(id);
-const {steps,labels,progress}=Mission;
+const {sea:isSea,model,load:loadRecord}=Expedition;
+const progress=m=>model(m).progress(m);
+let {steps,labels}=Mission;
 const projects=["StatLab","Murmurarium","Aether Atlas","Asteria Studio"];
 const hints=[
   "Find a planet, study the passing moon and choose a launch window.",
@@ -8,6 +10,12 @@ const hints=[
   "Turn your discoveries into a journal, a film and a walkable exhibition.",
 ];
 const names=["a candidate","to the beacon","at the source","your story"];
+const seaHints=[
+  "Find the singer under the ice. Align the hydrophones to locate its call.",
+  "Follow the song, scan luminous creatures and listen for a reply.",
+  "Grow coral colonies side by side to attract animals you found on your dive.",
+  "Make a keepsake with your photographs, your reef and the song of this sea."
+];
 const decoder=new TextDecoder();
 const decode=value=>decoder.decode(Uint8Array.from(atob(value),c=>c.charCodeAt(0)));
 const encode=value=>{
@@ -18,13 +26,12 @@ const encode=value=>{
 };
 // Always serialize the pristine source, never the active DOM or another expedition.
 const original="<!doctype html>\n"+document.documentElement.outerHTML.replace(/<script type="application\/json" id="snapshot">[^<]*<\/script>/,'<script type="application/json" id="snapshot">null<\/script>');
-let current=Mission.create("Lyra 47"), id, frame, active=-1, store, timer, paintToken=0;
+let current=Ocean.create("Lyra 47"), id, frame, active=-1, store, timer, paintToken=0;
 const log=new Map();
-let revision;
 let quickStart=false,loadingTimer;
 const desk=flightDesk({
   finish:record=>{
-    const next=Mission.complete(current,1,{...current.listen,flight:record});
+    const next=Expedition.finish(current,1,{...current.listen,flight:record});
     const accept=()=>{
       current=next;
       delete current.drafts.approach;
@@ -39,7 +46,7 @@ const desk=flightDesk({
     save();desk.close();openStage(2);
   }
 });
-const slug=()=>current.name.replace(/[^a-z0-9-]+/gi,"-").toLowerCase();
+const slug=()=>current.name.replace(/[^a-z0-9-]+/gi,"-").toLowerCase()+(isSea(current)?"-sea":"");
 const notify=text=>{
   $("toast").textContent=text;$("toast").hidden=false;
   clearTimeout(timer);timer=setTimeout(()=>{$("toast").hidden=true;},4200);
@@ -60,7 +67,7 @@ function save(){
   if (!store) return;
   try{
     const tx=store.transaction("flights","readwrite");
-    tx.objectStore("flights").put(entry);
+    tx.objectStore("flights").put(Expedition.stored(entry));
     tx.onabort=memory;
   }catch{memory();}
 }
@@ -76,7 +83,7 @@ function restore(){
         read.onerror=()=>{memory();resolve();};
         read.onsuccess=()=>{
           for(const entry of read.result){
-            try {entry.mission=Mission.load(entry.mission);log.set(entry.id,entry);}catch{/* skip only unreadable entries */}
+            try {log.set(entry.id,Expedition.read(entry));}catch{/* skip only unreadable entries */}
           }
           resolve();
         };
@@ -94,8 +101,10 @@ function ledger(){
   for(const entry of recent()){
     const button=document.createElement("button"), text=document.createElement("span");
     const date=document.createElement("small"), count=document.createElement("b");
-    text.textContent=entry.mission.discover?.name||entry.mission.name;
-    const subtitle=entry.mission.publish?.title||entry.mission.land?.title||entry.mission.listen?.code;
+    const sea=isSea(entry.mission);
+    text.textContent=(sea?"Sea · ":"Flight · ")+(entry.mission.discover?.name||entry.mission.name);
+    const subtitle=sea?entry.mission.book?.title||entry.mission.reef?.name||entry.mission.moon:
+      entry.mission.publish?.title||entry.mission.land?.title||entry.mission.listen?.code;
     date.textContent=(subtitle ? subtitle+" · " : "")+new Date(entry.updated).toLocaleString();
     count.textContent=progress(entry.mission)+" / 4";
     text.append(date);button.append(text,count);
@@ -109,6 +118,15 @@ function setMission(m,key=newId()){
   id=key;current=m;
   save();home();
 }
+function switchMode(sea){
+  if(isSea(current)===sea)return;
+  const next=sea?Ocean.fromSpace(current):Mission.create(current.name);
+  const entry=recent().find(({mission:m})=>isSea(m)===sea&&m.seed===current.seed&&
+    (!sea||(!current.discover&&!current.listen)||(m.moon===next.moon&&JSON.stringify(m.source)===JSON.stringify(next.source))));
+  setMission(entry?.mission||next,entry?.id);
+}
+$("sea-mode").onclick=()=>switchMode(true);
+$("sky-mode").onclick=()=>switchMode(false);
 function setName(suggest){
   $("name").value=suggest;
   $("newmission").showModal();
@@ -117,7 +135,7 @@ function setName(suggest){
 $("make").onsubmit=event=>{
   event.preventDefault();
   try{
-    const m=Mission.create($("name").value);
+    const m=model(current).create($("name").value);
     $("newmission").close();
     setMission(m);
   }catch{$("name").value="";$("name").reportValidity();}
@@ -144,7 +162,7 @@ $("file").onchange=async event=>{
   if (!file)return;
   try{
     if(file.size>5000000)throw Error();
-    const record=Mission.load(JSON.parse(await file.text()));
+    const record=loadRecord(JSON.parse(await file.text()));
     $("ledger").close();setMission(record);
     notify("Imported as a separate mission");
   }catch{$("import-error").textContent="Choose a Deepfield flight record in JSON format, up to 5 MB.";}
@@ -154,14 +172,14 @@ function art(){
   if(active!==-1 || !canvas.clientWidth)return;
   const density=Math.min(1920/canvas.clientWidth,2);
   const w=Math.round(canvas.clientWidth*density),h=Math.round(canvas.clientHeight*density);
-  const key=[w,h,current.seed].join("-");
+  const key=[w,h,current.seed,current.mode].join("-");
   if(canvas.dataset.key===key)return;
   const token=++paintToken;
   requestAnimationFrame(()=>{
     if(token!==paintToken || active!==-1)return;
     canvas.dataset.key=key;
     canvas.width=w;canvas.height=h;
-    Orbital.hero(canvas,current.seed);
+    (isSea(current)?SeaArt:Orbital).hero(canvas,current.seed);
   });
 }
 let resizeTimer;
@@ -201,14 +219,17 @@ $("souvenir").onclick=async()=>{
 };
 function notes(){
   $("evidence").replaceChildren();
-  $("results").hidden=!current.discover;
+  $("results").hidden=!current[steps[0]];
   document.querySelector(".souvenir").hidden=!current.land;
   for(const step of steps.slice(0,3)){
     const v=current[step];
     if(!v)continue;
     const figure=document.createElement("figure"),image=new Image(),caption=document.createElement("figcaption");
     image.src=v.image;image.alt=labels[steps.indexOf(step)]+" · "+current.name;
-    caption.textContent=step==="discover" ? v.name+" · "+v.period.toFixed(3)+" day period · "+(v.depth*100).toFixed(3)+"% depth" :
+    caption.textContent=step==="echo"?v.depth+" m · "+v.frequency.toFixed(1)+" Hz · "+Math.round(v.confidence*100)+"% confidence":
+      step==="dive"?v.finds.map(f=>f.name).join(" · ")+(v.song?" · Song answered":""):
+      step==="reef"?v.name+" · "+v.corals+" corals · "+v.diversity+"% diversity":
+      step==="discover" ? v.name+" · "+v.period.toFixed(3)+" day period · "+(v.depth*100).toFixed(3)+"% depth" :
       step==="listen" ? v.code+" · "+v.frequency.toFixed(6)+" MHz · "+v.message :
       v.title+" · "+v.elevation.toFixed(0)+" m · "+v.sites.length+" positions";
     const detail=step==="discover" && v.spectrum ? v.spectrum.target+" scan · "+v.spectrum.exposure+" s · "+(v.spectrum.gases.join(", ")||"No detections") :
@@ -229,14 +250,7 @@ function notes(){
     $("evidence").append(figure);
   }
 }
-function home(){
-  clearTimeout(loadingTimer);quickStart=false;desk.close();
-  frame=null;active=-1;
-  $("deck").replaceChildren();$("deck").hidden=true;
-  document.body.classList.remove("inflight");
-  $("overview").hidden=$("home-tools").hidden=false;
-  $("back").hidden=$("route").hidden=true;
-  const n=progress(current),title=current.discover?.name||current.name;
+function flightHome(n,title){
   document.title=title+" · Deepfield";
   $("target").textContent=title;
   $("target").className=title.length>14?"xlong":title.length>8?"long":"";
@@ -251,11 +265,45 @@ function home(){
     "Previous flight · "+current.listen.flight.time.toFixed(2)+" s":"Approach at T+"+current.discover.moon.window.toFixed(2)+" h"):
     "Fly now starts a new flight with the telescope and radio set for you.";
   $("sector").textContent="Sector "+current.seed.toString(16).toUpperCase().padStart(8,"0").replace(/(.{4})(.{4})/,"$1 · $2");
-  $("saveflight").hidden=n===0;
-  $("shuffle").hidden=n>0;
   $("begin").querySelector("span").textContent=n===4?"Open studio":pending?"Skip to surface":n?"Resume mission":"Start mission";
+}
+function oceanHome(n){
+  document.title="The Singing Sea · "+current.name+" · Deepfield";
+  $("target").innerHTML="The Singing <em>Sea</em>";
+  $("target").className="";
+  $("state").textContent=current.name+" / "+current.moon+" · "+(n===4?"Complete":"Ocean expedition");
+  $("summary").textContent=n===4?"Your book “"+current.book.title+"” is ready. Return to the reef or swim with the animals you found.":
+    n?seaHints[n]:"A five-note call is rising through the ice. Pilot a submersible, meet six luminous creatures and grow a reef of your own.";
+  $("fly").querySelector("span").textContent=current.dive?"Dive again":current.drafts.dive?"Resume dive":"Dive now";
+  $("begin").querySelector("span").textContent=["Start with sonar","View sonar","Grow reef","Make book","Open book"][n];
+  $("flight-hint").textContent=current.echo?current.echo.depth+" m underwater · "+(current.dive?current.dive.finds.length+" of 6 species found":"Follow the singer"):
+    current.source.notes?"Your radio call has returned from beneath the ice.":"Dive now locates the call for you.";
+  $("sector").textContent="Under the ice · "+current.moon;
+}
+function home(){
+  clearTimeout(loadingTimer);quickStart=false;desk.close();
+  frame=null;active=-1;
+  $("deck").replaceChildren();$("deck").hidden=true;
+  document.body.classList.remove("inflight");
+  $("overview").hidden=$("home-tools").hidden=false;
+  $("back").hidden=$("route").hidden=true;
+  const sea=isSea(current);
+  ({steps,labels}=model(current));
+  document.body.classList.toggle("ocean",sea);
+  $("sea-mode").setAttribute("aria-pressed",String(sea));
+  $("sky-mode").setAttribute("aria-pressed",String(!sea));
+  const n=progress(current),title=current.discover?.name||current.name;
+  $("fly").dataset.icon=sea?"dive":"orbit";
+  $("saveflight").hidden=n===0&&!Object.keys(current.drafts).length;
+  $("saveflight").querySelector("span").textContent=sea?"Save dive":"Save flight";
+  $("saveflight").setAttribute("aria-label",sea?"Save offline dive":"Save offline flight");
+  $("shuffle").hidden=n>0;
+  $("space").setAttribute("aria-label",sea?"Submersible and luminous Choir ray under the ice":"Ship and moon in orbit");
+  if(sea)oceanHome(n);else flightHome(n,title);
   $("count").textContent="0"+n+" / 04 complete";
-  for(const [i,{card}] of cards.entries()){
+  for(const [i,{card,route}] of cards.entries()){
+    route.lastChild.textContent=labels[i];
+    card.querySelector("strong").textContent=labels[i];
     card.classList.toggle("complete",i<n);
     card.toggleAttribute("aria-current",i===n);
     if(i===n)card.setAttribute("aria-current","step");
@@ -263,9 +311,10 @@ function home(){
     badge.dataset.icon=i<n?"check":i>n?"lock":"";
     badge.hidden=i===n;
     const canvas=card.querySelector("canvas");
-    if(canvas.dataset.seed!==String(current.seed)){
-      Cosmos.miniature(canvas,i,current.seed);
-      canvas.dataset.seed=String(current.seed);
+    const key=(sea?"sea":"sky")+current.seed;
+    if(canvas.dataset.seed!==key){
+      (sea?SeaArt:Cosmos).miniature(canvas,i,current.seed);
+      canvas.dataset.seed=key;
     }
     card.setAttribute("aria-label",labels[i]+" · "+projects[i]+(i<n?", complete":i>n?", preview requirements":", next stage"));
   }
@@ -273,9 +322,9 @@ function home(){
 }
 function brief(i) {
   const n=progress(current);
-  $("brief-title").textContent=labels[i]+" "+names[i];
+  $("brief-title").textContent=isSea(current)?["Locate the call","Dive beneath the ice","Grow a reef","Tell your story"][i]:labels[i]+" "+names[i];
   $("brief-by").textContent="0"+(i+1)+" / "+projects[i];
-  $("brief-copy").textContent=hints[i];
+  $("brief-copy").textContent=(isSea(current)?seaHints:hints)[i];
   $("requirement").textContent="Complete "+labels[i-1]+" to unlock this stage. Your next stop is "+labels[n]+".";
   $("brief-go").textContent="Continue to "+labels[n];
   $("brief-go").onclick=()=>{$("brief").close();openStage(n);};
@@ -284,11 +333,10 @@ function brief(i) {
 function openStage(i){
   if(i>progress(current))return brief(i);
   if(i===active)return;
-  revision=undefined;
   const stage=steps[i];
   const source=decode($("payload-"+stage).textContent);
-  const {drafts,...rest}=current;
-  const args=Mission.messageJSON({...rest,draft:drafts[stage]??null,...(quickStart&&{quickStart:"moon"})});
+  const {drafts,edits,...rest}=current;
+  const args=Mission.messageJSON({...rest,draft:edits?.[stage]??drafts[stage]??null,...(quickStart&&{quickStart:isSea(current)?"dive":"moon"})});
   const page=source.replace(/<head>/i,()=>'<head><script>window.deepfieldMission='+args+';<\/script>');
   document.querySelectorAll("#evidence audio").forEach(a=>a.pause());
   active=i;
@@ -304,6 +352,9 @@ function openStage(i){
   frame.setAttribute("sandbox","allow-scripts allow-modals allow-downloads");
   $("deck").replaceChildren(frame);
   scrollTo(0,0);
+  if(stage==="dive")frame.onload=event=>{
+    if(frame===event.target&&!$("fork").open)frame.contentWindow.focus();
+  };
   frame.srcdoc=page;
   document.title=labels[i]+" · "+current.name+" · Deepfield";
 }
@@ -312,18 +363,15 @@ window.addEventListener("message",event=>{
   const {type,value,stage}=event.data;
   try{
     if(type==="deepfield:draft"){
-      const pending=Mission.draft(value);
-      // A replay of an earlier stage must not replace the old branch's draft.
-      if(Mission.downstream(current,active)){revision=pending;return;}
-      current={...current,drafts:{...current.drafts,[stage]:pending}};
+      current=Expedition.edit(current,active,value);
       save();return;
     }
     if(type!=="deepfield:complete" || $("fork").open)return;
-    const next=Mission.complete(current,active,value);
-    if(revision!==undefined)next.drafts[stage]=revision;
+    const next=Expedition.finish(current,active,value);
     const advance=()=>{
       current=next;save();
       if(active===3)home();
+      else if(isSea(current)){quickStart=false;openStage(active+1);}
       else if(active===1&&current.discover.moon&&!current.listen.flight){
         if(!current.land){
           current.drafts.approach={pending:true};save();
@@ -331,15 +379,19 @@ window.addEventListener("message",event=>{
         openFlight();
       }else openStage(active+1);
     };
-    if(Mission.downstream(current,active)&&!Mission.downstream(next,active)){
-      fork(advance);
+    if(model(current).downstream(current,active)&&!model(current).downstream(next,active)){
+      fork(advance,stage);
     }else advance();
   }catch(error){notify("Unable to save this stage. "+error.message);}
 });
-function fork(advance){
+function fork(advance,stage){
   $("fork").showModal();
   $("keep").onclick=()=>$("fork").close();
-  $("branch").onclick=()=>{$("fork").close();id=newId();advance();};
+  $("branch").onclick=()=>{
+    $("fork").close();
+    if(stage){current=Expedition.discard(current,stage);save();}
+    id=newId();advance();
+  };
 }
 function openFlight(){
   clearTimeout(loadingTimer);quickStart=false;
@@ -349,6 +401,7 @@ function openFlight(){
   document.title="Moonfall · "+current.discover.moon.name+" · Deepfield";
 }
 function fly(forceNew=false){
+  if(isSea(current))switchMode(false);
   if(!forceNew&&current.discover?.moon&&current.listen){openFlight();return;}
   if(progress(current)||Object.keys(current.drafts).length){
     current=Mission.create(current.name);id=newId();save();
@@ -359,9 +412,16 @@ function fly(forceNew=false){
   },20000);
   openStage(0);
 }
-$("fly").onclick=()=>fly();
+function dive(){
+  if(current.echo)return openStage(1);
+  // Keep a partially measured source available when requesting an automatic fix.
+  if(current.drafts.echo)setMission(Ocean.create(current.name,current.moon,current.source));
+  quickStart=true;openStage(0);
+}
+$("fly").onclick=()=>isSea(current)?dive():fly();
 $("fleet-moon").onclick=()=>{$("atlas").close();fly(true);};
 $("begin").onclick=()=>{
+  if(isSea(current)&&progress(current)===1)return openStage(0);
   if(current.drafts.approach){
     current={...current,drafts:{...current.drafts}};
     delete current.drafts.approach;save();
@@ -376,7 +436,7 @@ async function start(){
     if(saved){
       const data=JSON.parse(decode(saved));
       const bundle=data.campaign!=null;
-      const records=bundle?Choir.restoreCampaign(data.campaign):[Mission.load(data)];
+      const records=bundle?Choir.restoreCampaign(data.campaign):[loadRecord(data)];
       for(const snapshot of records){
         const json=JSON.stringify(snapshot);
         const match=recent().find(item=>item.mission.seed===snapshot.seed && JSON.stringify(item.mission)===json);
@@ -386,10 +446,11 @@ async function start(){
       if(bundle)openChart(false);
       return;
     }
-    const param=new URLSearchParams(location.search).get("system");
+    const search=new URLSearchParams(location.search),param=search.get("system");
     if(param){
-      const target=Mission.create(param);
-      const match=recent().find(item=>item.mission.name===target.name);
+      const sea=["ocean","dive"].includes(search.get("view"));
+      const target=(sea?Ocean:Mission).create(param);
+      const match=recent().find(item=>item.mission.name===target.name&&isSea(item.mission)===sea);
       setMission(match?.mission||target,match?.id);return;
     }
   }catch{notify("Could not read the requested flight. Your other missions are safe.");}
@@ -398,6 +459,9 @@ async function start(){
 }
 start().then(()=>{
   const view=new URLSearchParams(location.search).get("view");
+  if(view==="ocean"||view==="dive")switchMode(true);
+  if(view==="space"||view==="flight"||view==="chart"||view==="choir")switchMode(false);
+  if(view==="dive")dive();
   if(view==="chart"||view==="choir")openChart(view==="choir");
   if(view==="flight")fly();
 });

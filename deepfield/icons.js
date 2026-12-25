@@ -1,5 +1,7 @@
 function icons() {
   const paths={
+    waves:"M2 6q3-3 5 0t5 0t5 0t5 0M2 12q3-3 5 0t5 0t5 0t5 0M2 18q3-3 5 0t5 0t5 0t5 0",
+    dive:"M12 2v14m-5-5 5 5 5-5M2 21q3-3 5 0t5 0t5 0t5 0",
     camera:"M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
     boost:"m5 18 7-6 7 6M5 11l7-6 7 6",
     pause:"M8 5v14m8-14v14",

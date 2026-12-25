@@ -1,14 +1,26 @@
 {
   "discover": {
     "source": "statlab/web/deepfield.html",
-    "sha256": "26735d5dcfad7e714bdab9a400d0ba1ef26338880ce1a09626a4dad6c0e6a581"
+    "sha256": "dcb36f09b2d9743b4450db312bba54a12748d0adc9bdfb81525077d663031a95"
   },
   "land": {
     "source": "aether-atlas-studio/docs/deepfield.html",
-    "sha256": "bb8858cecc84b9377165180fa2efe8d76295fa0f7ae9b0ddfbec219cda0aa732"
+    "sha256": "e5d57137585c944530b9488708f03b2b59b593a9b244c9d19c40df722df35231"
   },
   "publish": {
     "source": "python-fantastic-website/docs/deepfield.html",
-    "sha256": "356993462236b730c3292a8a8b5a6b00173058d388bcf33cf511fa5d1bd02047"
+    "sha256": "d8cc6fdec7dd59442bbe7a456af8434a9b1fa0908ef6f592589174c50e14808f"
+  },
+  "echo": {
+    "source": "statlab/web/ocean.html",
+    "sha256": "b8d3d6cadb599ca8e3b00bee68feffe7278dd01303ef8d710b0ce9033cda0ae6"
+  },
+  "reef": {
+    "source": "aether-atlas-studio/docs/ocean.html",
+    "sha256": "0671b101821013735bbf006d275b3228893627066b9a091b8f612f97d09fd134"
+  },
+  "book": {
+    "source": "python-fantastic-website/docs/ocean.html",
+    "sha256": "77a5cdba6c86078ffc23742d5d834bce3ccf2cede68f7dc7b98a73c474b02a3a"
   }
 }

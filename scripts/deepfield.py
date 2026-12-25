@@ -15,6 +15,9 @@ PATHS = {
     "discover": "statlab/web/deepfield.html",
     "land": "aether-atlas-studio/docs/deepfield.html",
     "publish": "python-fantastic-website/docs/deepfield.html",
+    "echo": "statlab/web/ocean.html",
+    "reef": "aether-atlas-studio/docs/ocean.html",
+    "book": "python-fantastic-website/docs/ocean.html",
 }
 
 
@@ -35,7 +38,11 @@ def render(name, modules=""):
     contents = {"SHARED": shared, "STYLE": read(name+".css"), "MODEL": read("mission.js")+read("choir.js"),
                 "ICONS": read("icons.js"), "ART": read("cosmos.js") if name=="index" else read("radio.js"),
                 "CODE": read(name+".js")}
+    marine = read("fauna.js") + read("sea-art.js")
+    if name == "dive":
+        contents["ART"] = marine + read("trench.js") + read("dive-view.js") + read("hydrophone.js") + read("aquarium.js")
     if name == "index":
+        contents["ART"] += read("ocean.js")+read("expedition.js")+marine
         contents["STYLE"] += read("chart.css")+read("flight.css")
         contents["ART"] += read("trajectory.js")+read("orbit-art.js")+read("flight-renderer.js")
         contents["CODE"] = read("flight.js")+contents["CODE"]
@@ -64,7 +71,7 @@ def manifest(files):
 
 
 def build(files):
-    all_files = {**files, "listen": render("listen").encode()}
+    all_files = {**files, "listen": render("listen").encode(), "dive": render("dive").encode()}
     for stage, data in all_files.items():
         if b"<head>" not in data or b"deepfield:" not in data or b"deepfieldMission" not in data:
             raise ValueError("Invalid instrument: " + stage)

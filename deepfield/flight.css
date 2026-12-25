@@ -5,6 +5,10 @@
 #flight-hint{font-size:13px;color:#afc0d6;margin-top:15px;max-width:38ch}
 #fly{gap:11px;min-width:154px}
 #fly svg{transform:rotate(33deg);stroke-width:2}
+.ocean #fly svg{transform:none}
+.ocean #fly{min-width:0}
+.ocean .kicker{overflow-wrap:anywhere}
+.ocean .sector{max-width:41%;overflow-wrap:anywhere;text-align:right}
 #begin{padding-inline:20px}
 #saveflight{min-width:auto}
 #fleet-moon{color:var(--sun)}

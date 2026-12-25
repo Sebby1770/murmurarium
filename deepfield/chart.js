@@ -2,7 +2,7 @@
 // destinations together. DOM buttons keep the route keyboard navigable.
 let disk,angle=0,selection=0,dragMap;
 const catalogue=Choir.systems;
-const flightsFor=world=>recent().filter(f=>f.mission.seed===world.seed);
+const flightsFor=world=>recent().filter(f=>f.mission.mode!=="ocean"&&f.mission.seed===world.seed);
 const linked=world=>flightsFor(world).find(f=>f.mission.listen?.contact);
 const chapters=()=>catalogue.map(w=>linked(w)?.mission).filter(Boolean);
 function galaxy(){

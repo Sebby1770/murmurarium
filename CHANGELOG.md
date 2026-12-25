@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added The Singing Sea, a second Deepfield expedition with hydrophone localization, six animated species, a living reef and a portable illustrated book.
+- Added sonar navigation, underwater photography, playable animal calls, three Lost Fleet recorders, four hull finishes, an offline aquarium and video export.
+- Added separate storage for ocean records and resumable edits to earlier stages. Opening a Moonfall mission can pass its moon, radio notes and crew to the sea.
+
 - Added Moonfall to Deepfield. Fit a simulated moon in StatLab, fly an approach through six gates, build a station in Aether Atlas and open an interactive exhibition in Asteria Studio.
 - Added touch and keyboard piloting, autopilot, chase and cockpit cameras, replay, ghost racing, PNG captures and CSV telemetry. Fly now can run the instruments automatically.
 - Protected unfinished downstream drafts when revising an earlier result. Kept v1 flight and Lost Fleet campaign support.

@@ -26,11 +26,11 @@ const Mission = (() => {
     if (!Number.isFinite(v) || v<lo || v>hi) throw Error("Measurement outside limits");
     return v;
   }
-  function file(v,audio=false) {
-    const prefix=audio ? "data:audio/wav;base64," : "data:image/jpeg;base64,";
-    if (typeof v!=="string" || v.length>850000 || !v.startsWith(prefix)) throw Error("Invalid media");
+  function file(v,audio=false,png=false) {
+    const prefix=audio ? "data:audio/wav;base64," : png?"data:image/png;base64,":"data:image/jpeg;base64,";
+    if (typeof v!=="string" || v.length>(png?220000:850000) || !v.startsWith(prefix)) throw Error("Invalid media");
     const data = v.slice(prefix.length);
-    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data) || data.length%4 || !data.startsWith(audio?"UklGR":"/9j/")) {
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data) || data.length%4 || !data.startsWith(audio?"UklGR":png?"iVBOR":"/9j/")) {
       throw Error("Invalid media data");
     }
     return v;
@@ -158,5 +158,6 @@ const Mission = (() => {
   function messageJSON(data) {
     return JSON.stringify(data).replace(/</g,"\\u003c").replace(/>/g,"\\u003e");
   }
-  return {steps,labels,create,suggest,seedOf,random,clean,draft,load,progress,downstream,complete,messageJSON};
+  return {steps,labels,create,suggest,seedOf,random,clean,draft,load,progress,downstream,complete,messageJSON,
+    text,num,integer,flag,file};
 })();

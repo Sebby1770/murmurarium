@@ -1,0 +1,117 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dive · The Singing Sea</title>
+<style>/* SHARED */
+/* STYLE */</style></head>
+<body>
+<canvas id="ocean" aria-label="Ocean. Tap an animal to track it or a spot to move there. Use arrow keys to steer." tabindex="0"></canvas>
+<main id="instruments">
+  <header>
+    <div id="area">
+      <div class="kicker"><i class="led"></i><span id="sector"></span></div>
+      <h1 id="zone">Prism shallows</h1>
+    </div>
+    <button id="guide" title="Open field guide" aria-label="Open field guide"><span id="discoveries"></span><b id="total" class="mono">0/6</b></button>
+    <nav>
+      <button id="sound" class="square" data-icon="mute" aria-label="Enable sound" title="Sound (M)"></button>
+      <button id="snap" class="square" data-icon="camera" aria-label="Photograph" title="Photograph (C)"></button>
+      <button id="blackbox" class="square" data-icon="stars" aria-label="Lost fleet recorders" title="Find the lost recorders (L)"></button>
+      <button id="help" class="square" data-icon="help" aria-label="Pilot guide" title="Pilot guide"></button>
+    </nav>
+  </header>
+  <aside id="depths" aria-hidden="true"><div id="gauge"></div><span class="mono" id="deep"></span></aside>
+  <p id="message" role="status"></p>
+  <footer>
+    <button id="nav-map" aria-label="Open chart and field guide">
+      <canvas id="track" width="390" height="128"></canvas>
+      <div class="mono"><span id="depth"></span><b>Chart ↗</b></div>
+    </button>
+    <div id="approach">
+      <div class="actions">
+        <button data-icon="cross" id="ping" title="Sonar pulse (P)">Ping</button>
+        <button id="action" class="primary" data-icon="radio"><span>Scan signal</span></button>
+      </div>
+      <span id="hint"></span>
+    </div>
+    <button id="next" disabled>Grow reef<i data-icon="arrow"></i></button>
+    <button id="cancel-hunt" hidden data-icon="close">End search</button>
+  </footer>
+</main>
+<div id="encore" hidden>
+  <div id="encore-head"><span class="kicker">The Singing Sea</span><h2 id="encore-title">The choir returns</h2></div>
+  <div class="actions">
+    <button id="mute-choir" data-icon="mute" title="Toggle audio" aria-label="Toggle audio"></button>
+    <button id="hide-choir" title="Hide controls">Hide controls</button>
+    <button id="record" hidden title="Record the animation. Enable sound to include music.">Record 20s</button>
+    <button id="aquarium" data-icon="download">Save aquarium</button>
+    <button id="return" class="primary">Back to dive</button>
+  </div>
+  <div role="status" id="clip-state"></div>
+</div>
+<dialog id="journal">
+  <button class="square close" data-icon="close" aria-label="Close guide"></button>
+  <div class="kicker">Dive log / Field guide</div>
+  <h2>Below the ice</h2>
+  <button id="chart" aria-label="Select a signal on the chart"><canvas width="860" height="230"></canvas></button>
+  <div id="grid"></div>
+  <div id="detail">
+    <canvas id="plate" width="400" height="300"></canvas>
+    <div><span class="kicker" id="habitat"></span><h3 id="name"></h3><p id="notes"></p></div>
+  </div>
+  <div class="actions">
+    <button id="pursue" class="primary" data-icon="cross">Track signal</button>
+    <button id="listen" data-icon="sound">Call</button>
+    <button id="save-plate" data-icon="download">PNG</button>
+  </div>
+</dialog>
+<dialog id="salvage">
+  <button class="square close" data-icon="close" aria-label="Close recorders"></button>
+  <div class="kicker">The Lost Fleet / Optional search</div>
+  <h2>A second voice</h2>
+  <p id="signal-copy"></p>
+  <div id="logs"></div>
+  <div class="actions"><button id="search" class="primary" data-icon="cross"><span>Trace recorder</span></button></div>
+</dialog>
+<dialog id="manual">
+  <button class="square close" data-icon="close" aria-label="Close guide"></button>
+  <span class="kicker">Submersible 07 / Pilot guide</span>
+  <h2>Follow the call</h2>
+  <p>Tap a creature to approach it, or choose <b>Track signal</b> to find the next animal automatically. Scan one animal to open the reef. Find all six to answer the ray and unlock a living aquarium.</p>
+  <p><b>Steer</b> with the arrow keys, WASD or by tapping the water. Hold Shift to boost. Steering takes over from the tracker. Use the chart to revisit an animal.</p>
+  <p><b>Space</b> tracks or scans. <b>P</b> sends a sonar pulse. <b>C</b> takes a photo, <b>M</b> toggles sound and <b>G</b> opens the field guide.</p>
+  <p><b>L</b> opens an optional search for three lost recorders. Follow the bearing and ping within 155 m. Find all three to unlock the Aurora hull.</p>
+  <div id="colors" class="actions"><span>Hull paint</span></div>
+  <label><input type="checkbox" id="still"> Reduce motion</label>
+  <button id="resume" class="primary">Resume dive</button>
+</dialog>
+<dialog id="camera">
+  <button class="square close" data-icon="close" aria-label="Close photo"></button>
+  <span class="kicker">Submersible 07 / Camera</span>
+  <h2>Field photograph</h2>
+  <canvas id="photo"></canvas>
+  <div class="actions" id="lenses">
+    <button data-lens="0">Natural</button><button data-lens="1">Fluorescence</button><button data-lens="2">Silver</button>
+  </div>
+  <label><input type="checkbox" id="caption" checked> Add location and depth</label>
+  <div class="actions">
+    <button class="primary" id="use">Use for story</button>
+    <button id="save-photo" data-icon="download">JPEG</button>
+  </div>
+</dialog>
+<dialog id="music">
+  <button class="square close" data-icon="close" aria-label="Close song"></button>
+  <div class="kicker">Six species found / Last call</div>
+  <h2>Answer the Choir ray</h2>
+  <p>The five notes that brought you here are pulsing along its wings. Play them back in the same order.</p>
+  <div id="melody"></div>
+  <div id="keys"></div>
+  <div class="actions">
+    <button id="play" data-icon="sound">Hear call</button>
+    <button id="show" data-icon="radio" aria-pressed="false">Guide me</button>
+  </div>
+  <p id="feedback" role="status">Use keys 1 to 8, or tap the notes.</p>
+</dialog>
+<script id="engine">/* MODEL */
+/* ICONS */
+/* ART */
+/* CODE */</script></body></html>
